@@ -1,8 +1,15 @@
-import { useCart } from "../../context/cart.context";
+import { useDispatch } from "react-redux";
+import { updateQuantity, removeItem } from "../../store/slices/cartSlice";
 import Button from "../btn";
 
 export default function CartItem({ item }) {
-  const { updateQuantity, removeItem } = useCart();
+  const dispatch = useDispatch();
+
+  const handleUpdate = (id, change) => {
+    const newQty = item.quantity + change;
+    if (newQty < 1) return;
+    dispatch(updateQuantity({ id, quantity: newQty }));
+  };
 
   return (
     <div className="flex items-center gap-4 p-4 bg-white shadow rounded-lg">
@@ -20,20 +27,20 @@ export default function CartItem({ item }) {
           <Button
             label={"-"}
             classname="px-3 py-1 bg-gray-200 rounded"
-            handleClick={() => updateQuantity(item._id, -1)}
+            handleClick={() => handleUpdate(item._id, -1)}
           />
           <span>{item.quantity}</span>
           <Button
             label={"+"}
             classname="px-3 py-1 bg-gray-200 rounded"
-            handleClick={() => updateQuantity(item._id, 1)}
+            handleClick={() => handleUpdate(item._id, 1)}
           />
         </div>
       </div>
       <Button
         label={"Remove"}
         classname="text-red-500 hover:underline"
-        handleClick={() => removeItem(item._id)}
+        handleClick={() => dispatch(removeItem(item._id))}
       />
     </div>
   );

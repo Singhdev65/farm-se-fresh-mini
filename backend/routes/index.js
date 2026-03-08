@@ -1,18 +1,124 @@
 const express = require("express");
 const router = express.Router();
+const rateLimit = require("express-rate-limit");
+const multer = require("multer");
+const path = require("path");
 
+// Controllers
 const productController = require("../controllers/productController");
 const cartController = require("../controllers/cartController");
 const orderController = require("../controllers/orderController");
+const authController = require("../controllers/authController");
+const twoFactorController = require("../controllers/twoFactorController");
+const paymentController = require("../controllers/paymentController");
+const addressController = require("../controllers/addressController");
+const reviewController = require("../controllers/reviewController");
+const wishlistController = require("../controllers/wishlistController");
+const adminController = require("../controllers/adminController");
 
+// Middleware
+const { protect } = require("../middleware/authMiddleware");
+const { restrictTo } = require("../middleware/adminMiddleware");
+
+// Rate limiters
+const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, message: { message: "Too many OTP requests. Wait 10 minutes." } });
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { message: "Too many login attempts. Wait 15 minutes." } });
+
+// File upload (profile pictures)
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, "uploads/"),
+  filename: (req, file, cb) => cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname)}`),
+});
+const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (req, file, cb) => {
+  if (file.mimetype.startsWith("image/")) cb(null, true);
+  else cb(new Error("Only images allowed"), false);
+}});
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+router.post("/auth/register", authController.register);
+router.post("/auth/verify-otp", authController.verifyRegisterOTP);
+router.post("/auth/login", loginLimiter, authController.login);
+router.post("/auth/login-otp/send", otpLimiter, authController.sendLoginOTP);
+router.post("/auth/login-otp/verify", authController.loginWithOTP);
+router.post("/auth/google", authController.googleLogin);
+router.post("/auth/forgot-password", otpLimiter, authController.forgotPassword);
+router.post("/auth/reset-password", authController.resetPassword);
+router.post("/auth/refresh-token", authController.refreshToken);
+router.get("/auth/me", authController.getMe);
+router.get("/auth/sessions", authController.getSessions);
+router.post("/auth/logout-all", authController.logoutAll);
+router.put("/auth/profile", upload.single("profilePicture"), authController.updateProfile);
+router.put("/auth/change-password", authController.changePassword);
+router.delete("/auth/deactivate", authController.deactivateAccount);
+router.delete("/auth/delete-account", authController.deleteAccount);
+
+// ─── 2FA ──────────────────────────────────────────────────────────────────────
+router.post("/auth/2fa/setup", twoFactorController.setup2FA);
+router.post("/auth/2fa/verify", twoFactorController.verify2FA);
+router.post("/auth/2fa/disable", twoFactorController.disable2FA);
+router.post("/auth/2fa/validate", twoFactorController.validateLogin2FA);
+
+// ─── PRODUCTS ─────────────────────────────────────────────────────────────────
 router.get("/products", productController.getAllProducts);
 router.get("/products/:id", productController.getProductById);
 
+// ─── REVIEWS ──────────────────────────────────────────────────────────────────
+router.get("/products/:productId/reviews", reviewController.getReviews);
+router.post("/products/:productId/reviews", reviewController.addReview);
+router.delete("/products/:productId/reviews", reviewController.deleteReview);
+
+// ─── CART ─────────────────────────────────────────────────────────────────────
 router.get("/cart/:userId", cartController.getCart);
 router.post("/cart/:userId", cartController.addToCart);
 router.put("/cart/:userId", cartController.updateCartItem);
 router.delete("/cart/:userId/:itemId", cartController.removeCartItem);
 
+// ─── ORDERS ───────────────────────────────────────────────────────────────────
 router.post("/orders", orderController.placeOrder);
+router.get("/orders/my", orderController.getMyOrders);
+router.get("/orders/:id", orderController.getOrderById);
+router.put("/orders/:id/cancel", orderController.cancelOrder);
+router.put("/orders/:id/return", orderController.returnOrder);
+router.get("/orders/:id/invoice", orderController.getInvoice);
+
+// ─── ACCOUNT UTILS ────────────────────────────────────────────────────────────
+router.get("/account/download-data", authController.downloadData);
+
+// ─── PAYMENTS (STRIPE) ────────────────────────────────────────────────────────
+router.post("/payment/create-intent", paymentController.createPaymentIntent);
+router.post("/payment/order", paymentController.placeOrderAfterPayment);
+// Webhook needs raw body — handled in index.js
+
+// ─── ADDRESSES ────────────────────────────────────────────────────────────────
+router.get("/addresses", addressController.getAddresses);
+router.post("/addresses", addressController.addAddress);
+router.put("/addresses/:id", addressController.updateAddress);
+router.delete("/addresses/:id", addressController.deleteAddress);
+router.patch("/addresses/:id/default", addressController.setDefault);
+
+// ─── WISHLIST ─────────────────────────────────────────────────────────────────
+router.get("/wishlist", wishlistController.getWishlist);
+router.post("/wishlist", wishlistController.addToWishlist);
+router.delete("/wishlist/:productId", wishlistController.removeFromWishlist);
+
+// ─── PROMOTIONS ──────────────────────────────────────────────────────────────
+const promoController = require("../controllers/promoController");
+router.post("/promo/validate", promoController.validateCoupon);
+router.get("/promo/flash-sales", promoController.getFlashSales);
+
+// ─── ADMIN ────────────────────────────────────────────────────────────────────
+router.use("/admin", protect, restrictTo("admin"));
+
+router.get("/admin/users", adminController.getAllUsers);
+router.put("/admin/users/:id", adminController.updateUserStatus);
+router.put("/admin/users/:id/kyc", adminController.verifyKYC);
+
+router.get("/admin/products", adminController.getAllProductsAdmin);
+router.put("/admin/products/:id/moderate", adminController.moderateProduct);
+
+router.get("/admin/orders", adminController.getAllOrdersAdmin);
+router.put("/admin/orders/:id", adminController.updateOrderStatusAdmin);
+
+router.get("/admin/dashboard", adminController.getDashboardStats);
 
 module.exports = router;

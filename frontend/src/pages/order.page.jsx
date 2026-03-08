@@ -1,9 +1,11 @@
-import React, { useState } from "react";
-import { useCart } from "../context/cart.context";
+import { useSelector, useDispatch } from "react-redux";
+import { clearCart } from "../store/slices/cartSlice";
+import { placeOrder } from "../store/slices/orderSlice";
 import Button from "../components/btn";
 
 const OrderPage = () => {
-  const { cartItems, totalPrice, clearCart } = useCart();
+  const dispatch = useDispatch();
+  const { items: cartItems, totalPrice } = useSelector((state) => state.cart);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -16,29 +18,24 @@ const OrderPage = () => {
       return;
     }
 
-    try {
-      const response = await fetch("http://localhost:5000/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          address,
-          items: cartItems.map(({ id, ...rest }) => ({
-            productId: id,
-            ...rest,
-          })),
-          totalPrice,
-        }),
-      });
+    const orderData = {
+      name,
+      address,
+      items: cartItems.map((item) => ({
+        product: item._id,
+        quantity: item.quantity,
+        price: item.price,
+        name: item.name,
+      })),
+      totalPrice,
+    };
 
-      if (!response.ok) {
-        throw new Error("Order failed");
-      }
-
+    const resultAction = await dispatch(placeOrder(orderData));
+    if (placeOrder.fulfilled.match(resultAction)) {
       setOrderPlaced(true);
-      clearCart();
-    } catch (err) {
-      alert("Failed to place order. Please try again.");
+      dispatch(clearCart());
+    } else {
+      alert(resultAction.payload || "Failed to place order. Please try again.");
     }
   };
 
