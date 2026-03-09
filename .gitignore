@@ -1,9 +1,11 @@
-# === Node Modules ===
+# =========================
+# Node.js
+# =========================
 node_modules/
 frontend/node_modules/
 backend/node_modules/
 
-# === Logs ===
+# Logs
 logs/
 *.log
 npm-debug.log*
@@ -11,35 +13,83 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# === Environment Variables ===
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory
+coverage/
+
+# =========================
+# Environment Variables
+# =========================
 .env
-.env.*.local
+.env.*
+!.env.example
 
-# === OS/System Files ===
-.DS_Store
-Thumbs.db
-
-# === Build Output ===
+# =========================
+# Build / Production
+# =========================
 dist/
-frontend/dist/
-backend/dist/
+build/
+out/
+.next/
 
-# === Cache/Bundler Artifacts ===
+frontend/dist/
+frontend/build/
+
+backend/dist/
+backend/build/
+
+# =========================
+# Cache / Bundlers
+# =========================
 .cache/
-frontend/.cache/
+.parcel-cache/
 .vite/
 frontend/.vite/
-coverage/
-*.tsbuildinfo
+frontend/.cache/
+.eslintcache
 
-# === IDE/Editor Config ===
+# =========================
+# OS Files
+# =========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =========================
+# IDE / Editors
+# =========================
 .vscode/
 .idea/
 *.sublime-project
 *.sublime-workspace
 
-# === Local MongoDB Files (if any are used) ===
-dump/
+# =========================
+# Testing
+# =========================
+coverage/
+.nyc_output/
 
-# === Misc ===
+# =========================
+# MongoDB local files
+# =========================
+dump/
+data/
+*.wt
+
+# =========================
+# Uploads / user files
+# =========================
+uploads/
+backend/uploads/
+
+# =========================
+# Misc
+# =========================
 *.local
+*.tmp
+*.temp
