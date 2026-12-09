@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Mail, Leaf, AlertCircle, CheckCircle } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { forgotPassword } from "../store/slices/authSlice";
-import toast from "react-hot-toast";
 
 export default function ForgotPasswordPage() {
   const dispatch = useDispatch();

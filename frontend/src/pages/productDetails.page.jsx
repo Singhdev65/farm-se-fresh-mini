@@ -1,3 +1,4 @@
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { fetchProductById, fetchRelatedProducts, submitProductReview, clearProduct } from "../store/slices/productSlice";
 import { addToCart, updateQuantity } from "../store/slices/cartSlice";
