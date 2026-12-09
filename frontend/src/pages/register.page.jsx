@@ -4,9 +4,8 @@ import { Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle, User, Mail, Phone, L
 import BrandMark from "../components/app/BrandMark";
 import { useDispatch } from "react-redux";
 import { registerUser, verifyRegisterOTP, googleLogin } from "../store/slices/authSlice";
-import { GoogleLogin } from "@react-oauth/google";
-
-const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+import GoogleButton from "../features/auth/GoogleButton";
+import { GOOGLE_ENABLED } from "../config";
 import toast from "react-hot-toast";
 import { useSite } from "../site/context";
 
@@ -153,7 +152,7 @@ export default function RegisterPage() {
                       <div className="flex-1 h-px bg-gray-200" />
                     </div>
                     <div className="flex justify-center">
-                      <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Google sign-up failed")} theme="outline" size="large" shape="pill" />
+                      <GoogleButton onSuccess={handleGoogle} onError={() => setError("Google sign-up failed")} theme="outline" size="large" shape="pill" />
                     </div>
                   </>
                 )}

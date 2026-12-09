@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 
 // Minimal settings used only if the API cannot be reached.
 export const FALLBACK_SITE = {
@@ -45,10 +45,10 @@ export const formatPrice = (site, amount, currency = site.currency.code) => {
   return formatters.get(key).format(Number(amount) || 0);
 };
 
-/** Hook form: const price = usePrice(); price(499) */
+/** Hook form: const price = usePrice(); price(499). Stable between renders, so memoized children don't re-render. */
 export const usePrice = () => {
   const site = useSite();
-  return (amount, currency) => formatPrice(site, amount, currency);
+  return useCallback((amount, currency) => formatPrice(site, amount, currency), [site]);
 };
 
 /** Shipping cost the server will charge for a subtotal and speed (for display before checkout). */

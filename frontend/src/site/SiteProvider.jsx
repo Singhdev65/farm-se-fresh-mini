@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api from "../api/axios";
+import api from "../api/client";
 import { SiteContext, FALLBACK_SITE } from "./context";
 
 const applyTheme = (site) => {
@@ -15,26 +15,28 @@ const applyTheme = (site) => {
   if (site.currency?.locale) root.lang = site.currency.locale.split("-")[0];
 };
 
-// Loads the store settings once and holds rendering until they arrive,
-// so the page never flashes another brand's name or currency.
+// Asked for as soon as this module loads, before React renders anything,
+// and in parallel with the signed-in user's /auth/me.
+const siteRequest = api
+  .get("/store")
+  .then((res) => ({ ...FALLBACK_SITE, ...res.data }))
+  .catch((err) => {
+    console.error("Could not load store settings", err);
+    return FALLBACK_SITE;
+  });
+
+// Holds rendering until the store settings arrive, so the page never flashes
+// another brand's name or currency.
 export default function SiteProvider({ children }) {
   const [site, setSite] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .get("/store")
-      .then((res) => res.data)
-      .catch((err) => {
-        console.error("Could not load store settings", err);
-        return FALLBACK_SITE;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        const merged = { ...FALLBACK_SITE, ...data };
-        applyTheme(merged);
-        setSite(merged);
-      });
+    siteRequest.then((merged) => {
+      if (cancelled) return;
+      applyTheme(merged);
+      setSite(merged);
+    });
     return () => {
       cancelled = true;
     };

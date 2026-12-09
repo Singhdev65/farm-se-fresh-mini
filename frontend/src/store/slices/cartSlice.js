@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import api from "../../api/axios";
+import api from "../../api/client";
+import { priceFor } from "../../features/product/pricing";
 
 // The backend scopes /cart to the logged-in user from the auth token.
 //
@@ -12,13 +13,7 @@ import api from "../../api/axios";
 
 export const lineKey = (productId, variantId) => `${productId}:${variantId || ""}`;
 
-const isFlashSale = (p) => p.flashSale?.isActive && new Date() < new Date(p.flashSale.endTime);
-
-/** Price, stock and image for a product, or for one of its variants. */
-export const priceFor = (product, variant) => {
-  if (isFlashSale(product)) return product.flashSale.discountPrice;
-  return typeof variant?.price === "number" ? variant.price : product.price;
-};
+export { priceFor };
 
 const toItems = (cart) =>
   (cart.items || [])
@@ -132,3 +127,6 @@ export const selectCartCount = (state) =>
   state.cart.items.reduce((total, item) => total + item.quantity, 0);
 
 export default cartSlice.reducer;
+
+/** One cart line by key, or undefined. Components that use it re-render only when that line changes. */
+export const selectCartLine = (state, key) => state.cart.items.find((item) => item.key === key);

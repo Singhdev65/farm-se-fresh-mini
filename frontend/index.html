@@ -5,11 +5,17 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Start talking to the API, and fetch the store settings, while the app's JavaScript downloads. -->
+  <link rel="preconnect" href="__VITE_API_URL__" crossorigin>
+  <link rel="preload" href="__VITE_API_URL__/store" as="fetch" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
+  <!-- Fonts load without blocking the first paint (text shows in a fallback font, then swaps). -->
+  <link rel="preload" as="style"
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet">
+    onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"></noscript>
   <title>__VITE_STORE_NAME__ | __VITE_STORE_TAGLINE__</title>
   <meta name="description"
     content="__VITE_STORE_DESCRIPTION__" />

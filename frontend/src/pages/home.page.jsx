@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import ProductCard from "../components/product";
+import ProductCard from "../features/product/ProductCard";
+import { useGetProductsQuery } from "../api/catalogApi";
 import { ArrowRight, BadgeCheck, ShieldCheck, Truck, Star, ChevronRight } from "lucide-react";
 import { useSite, usePrice } from "../site/context";
 import useCategories from "../site/useCategories";
@@ -13,26 +13,43 @@ const TILE_COLORS = [
   { color: "from-yellow-100 to-amber-50", border: "border-yellow-200" },
 ];
 
+const NO_PRODUCTS = [];
+
+/** Four products from one category, fetched (and cached) on their own. */
+function CategoryShelf({ category }) {
+  const { data: items = NO_PRODUCTS } = useGetProductsQuery({ category, limit: 4 });
+  if (!items.length) return null;
+  return (
+    <section className="py-16 bg-gray-50 odd:bg-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-2xl font-display font-bold text-gray-900">{category}</h2>
+          <Link to={`/products?category=${encodeURIComponent(category)}`} className="flex items-center gap-1 text-sm text-primary-700 font-medium hover:gap-2 transition-all">
+            See All {category} <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          {items.map((p) => <ProductCard key={p._id} product={p} />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const Home = () => {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Only the eight newest products are shown, so only those are downloaded (and cached).
+  const { data: products = NO_PRODUCTS, isLoading: loading } = useGetProductsQuery({ limit: 8 });
   const navigate = useNavigate();
   const site = useSite();
   const price = usePrice();
   const { copy } = site;
   const catalogCategories = useCategories();
 
-  useEffect(() => {
-    // Only the eight newest products are shown, so only those are downloaded.
-    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/products?limit=8`)
-      .then((r) => r.json())
-      .then(setProducts)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
-
-  const featuredProducts = products.slice(0, 8);
-  const categories = [...new Set(products.map((p) => p.category))];
+  const featuredProducts = products;
+  // Shelves for the first two categories that have products.
+  const categories = catalogCategories.length
+    ? catalogCategories.filter((c) => c.productCount > 0).map((c) => c.name)
+    : [...new Set(products.map((p) => p.category))];
   // Configured categories first, then the managed category list, then whatever products have.
   const tiles = (site.featuredCategories.length
     ? site.featuredCategories
@@ -204,23 +221,7 @@ const Home = () => {
       </section>
 
       {/* By Category sections */}
-      {categories.slice(0, 2).map((cat) => (
-        <section key={cat} className="py-16 bg-gray-50 odd:bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-display font-bold text-gray-900">{cat}</h2>
-              <Link to={`/products?category=${encodeURIComponent(cat)}`} className="flex items-center gap-1 text-sm text-primary-700 font-medium hover:gap-2 transition-all">
-                See All {cat} <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {products.filter((p) => p.category === cat).slice(0, 4).map((p) => (
-                <ProductCard key={p._id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ))}
+      {categories.slice(0, 2).map((cat) => <CategoryShelf key={cat} category={cat} />)}
 
       {/* CTA BANNER */}
       <section className="relative py-20 bg-gradient-to-r from-primary-800 to-primary-600 overflow-hidden">

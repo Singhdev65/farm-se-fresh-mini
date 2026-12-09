@@ -1,4 +1,4 @@
-import api from "../api/axios";
+import api from "../api/client";
 
 // Error text from the API, or a fallback.
 export const errorMessage = (err, fallback = "Something went wrong") => err?.response?.data?.message || err?.message || fallback;
