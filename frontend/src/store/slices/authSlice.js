@@ -57,6 +57,7 @@ export const googleLogin = createAsyncThunk(
   async (credential, { dispatch, rejectWithValue }) => {
     try {
       const response = await api.post("/auth/google", { credential });
+      if (response.data.require2FA) return response.data;
       dispatch(setSession(response.data));
       return response.data;
     } catch (error) {
@@ -69,7 +70,7 @@ export const sendLoginOTP = createAsyncThunk(
   "auth/sendLoginOTP",
   async (email, { rejectWithValue }) => {
     try {
-      const response = await api.post("/auth/send-otp", { email });
+      const response = await api.post("/auth/login-otp/send", { email });
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || "Failed to send OTP");
@@ -81,7 +82,8 @@ export const loginWithOTP = createAsyncThunk(
   "auth/loginWithOTP",
   async ({ email, otp }, { dispatch, rejectWithValue }) => {
     try {
-      const response = await api.post("/auth/login-otp", { email, otp });
+      const response = await api.post("/auth/login-otp/verify", { email, otp });
+      if (response.data.require2FA) return response.data;
       dispatch(setSession(response.data));
       return response.data;
     } catch (error) {
@@ -92,9 +94,9 @@ export const loginWithOTP = createAsyncThunk(
 
 export const verify2FALogin = createAsyncThunk(
   "auth/verify2FALogin",
-  async ({ userId, token }, { dispatch, rejectWithValue }) => {
+  async ({ tempToken, code }, { dispatch, rejectWithValue }) => {
     try {
-      const response = await api.post("/auth/login-2fa", { userId, token });
+      const response = await api.post("/auth/2fa/validate", { tempToken, code });
       dispatch(setSession(response.data));
       return response.data;
     } catch (error) {
@@ -145,9 +147,11 @@ export const updateProfile = createAsyncThunk(
 
 export const changePassword = createAsyncThunk(
   "auth/changePassword",
-  async ({ currentPassword, newPassword }, { rejectWithValue }) => {
+  async ({ currentPassword, newPassword }, { dispatch, rejectWithValue }) => {
     try {
       const response = await api.put("/auth/change-password", { currentPassword, newPassword });
+      // Changing the password signs out every session; keep this one with the new tokens.
+      if (response.data.accessToken) dispatch(setTokens(response.data));
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || "Password change failed");
@@ -197,7 +201,7 @@ export const deactivateAccount = createAsyncThunk(
   "auth/deactivateAccount",
   async (_, { dispatch, rejectWithValue }) => {
     try {
-      await api.put("/auth/deactivate");
+      await api.delete("/auth/deactivate");
       dispatch(logout());
       return true;
     } catch (error) {
@@ -210,7 +214,7 @@ export const deleteAccount = createAsyncThunk(
   "auth/deleteAccount",
   async (_, { dispatch, rejectWithValue }) => {
     try {
-      await api.delete("/auth/account");
+      await api.delete("/auth/delete-account");
       dispatch(logout());
       return true;
     } catch (error) {
@@ -235,7 +239,7 @@ export const resetPassword = createAsyncThunk(
   "auth/resetPassword",
   async ({ token, password }, { rejectWithValue }) => {
     try {
-      const response = await api.post(`/auth/reset-password/${token}`, { password });
+      const response = await api.post("/auth/reset-password", { token, password });
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || "Password reset failed");
@@ -263,6 +267,15 @@ const authSlice = createSlice({
       state.loading = false;
       localStorage.setItem("ff_token", accessToken);
       if (refreshToken) localStorage.setItem("ff_refresh", refreshToken);
+    },
+    setTokens: (state, action) => {
+      const { accessToken, refreshToken } = action.payload;
+      state.token = accessToken;
+      localStorage.setItem("ff_token", accessToken);
+      if (refreshToken) {
+        state.refreshToken = refreshToken;
+        localStorage.setItem("ff_refresh", refreshToken);
+      }
     },
     logout: (state) => {
       state.token = null;
@@ -297,5 +310,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { setSession, logout, setUser, setLoading } = authSlice.actions;
+export const { setSession, setTokens, logout, setUser, setLoading } = authSlice.actions;
 export default authSlice.reducer;

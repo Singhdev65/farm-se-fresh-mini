@@ -7,7 +7,13 @@ const Coupon = require("../models/Coupon");
 
 dotenv.config();
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/farm-fresh";
+const MONGODB_URI = process.env.MONGO_URI || process.env.MONGODB_URI || "mongodb://localhost:27017/farm-fresh";
+
+// Seeding deletes every product and coupon. Never do that to production by accident.
+if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
+  console.error("Refusing to seed: NODE_ENV is production and seeding deletes all products and coupons. Pass --force if you really mean it.");
+  process.exit(1);
+}
 
 const products = [
   // --- FRUITS ---

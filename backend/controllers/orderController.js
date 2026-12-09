@@ -1,142 +1,117 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
-const Product = require("../models/Product");
-const { getUserFromToken } = require("../config/jwt");
+const orderService = require("../services/orderService");
 
+const escapeHtml = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// Only the customer who placed an order (or an admin) may view or act on it.
-// Runs after protect, so req.user is set.
-const canAccessOrder = (req, order) =>
-  req.user.role === "admin" || (order.user && order.user.toString() === req.user._id.toString());
+const money = (n) => (Number(n) || 0).toFixed(2);
 
-const generateOrderId = () => {
-  const p1 = Math.floor(Math.random() * 900) + 100;
-  const p2 = Math.floor(Math.random() * 9000000) + 1000000;
-  const p3 = Math.floor(Math.random() * 9000000) + 1000000;
-  return `${p1}-${p2}-${p3}`;
+// Send a safe error. Known client errors keep their message; everything else is logged and hidden.
+const sendError = (res, err, fallback = "Something went wrong. Please try again.") => {
+  const status = err.status && err.status < 500 ? err.status : err.name === "CastError" ? 400 : 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ message: status >= 500 ? fallback : err.message });
 };
+
+// Load an order the current user may access (owner or admin). Responds and returns null otherwise.
+const loadOwnOrder = async (req, res, { populate = false } = {}) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    res.status(404).json({ message: "Order not found" });
+    return null;
+  }
+  let query = Order.findById(req.params.id);
+  if (populate) query = query.populate("items.product");
+  const order = await query;
+  const isOwner = order && String(order.user) === String(req.user._id);
+  if (!order || (!isOwner && req.user.role !== "admin")) {
+    // 404 rather than 403 so order ids cannot be probed.
+    res.status(404).json({ message: "Order not found" });
+    return null;
+  }
+  return order;
+};
+
+exports.loadOwnOrder = loadOwnOrder;
+exports.sendError = sendError;
 
 exports.placeOrder = async (req, res) => {
   try {
-    const decoded = getUserFromToken(req);
-    const { 
-      items, 
-      shippingAddress, 
-      paymentMethod, 
-      totalPrice, 
-      shippingSpeed, 
-      deliverySlot, 
-      giftOptions,
-      stripePaymentIntentId 
-    } = req.body;
-
-    // 1. Check Inventory
-    for (const item of items) {
-      const product = await Product.findById(item.product);
-      if (!product || product.stock < item.quantity) {
-        return res.status(400).json({ message: `Insufficient stock for ${product?.name || "item"}` });
-      }
+    const order = await orderService.placeOrder({ user: req.user, body: req.body });
+    const populated = await Order.findById(order._id).populate("items.product");
+    if (req.user.email) {
+      require("../services/emailService")
+        .sendOrderConfirmationEmail(req.user.email, order)
+        .catch(() => {});
     }
-
-    // 2. Reserve Inventory (Atomic)
-    const reserveResults = await Promise.all(
-      items.map((item) =>
-        Product.findByIdAndUpdate(
-          item.product,
-          { $inc: { stock: -item.quantity } },
-          { new: true }
-        )
-      )
-    );
-
-    // 3. Create Order
-    const order = await Order.create({
-      user: decoded?.id,
-      orderId: generateOrderId(),
-      items,
-      shippingAddress,
-      paymentMethod,
-      totalPrice,
-      shippingSpeed,
-      deliverySlot,
-      giftOptions,
-      stripePaymentIntentId: stripePaymentIntentId || null,
-      paymentStatus: paymentMethod === "card" ? "paid" : "pending",
-      status: paymentMethod === "card" ? "confirmed" : "pending",
-      inventoryReserved: true,
-    });
-
-    res.status(201).json(order);
+    res.status(201).json(populated);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendError(res, err, "Could not place order");
   }
 };
 
 exports.cancelOrder = async (req, res) => {
   try {
-    const decoded = getUserFromToken(req);
-    if (!decoded) return res.status(401).json({ message: "Unauthorized" });
-
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ message: "Order not found" });
-
-    if (order.user.toString() !== decoded.id) {
-      return res.status(403).json({ message: "Not authorized to cancel this order" });
-    }
-
+    const order = await loadOwnOrder(req, res);
+    if (!order) return;
     if (!["pending", "confirmed"].includes(order.status)) {
       return res.status(400).json({ message: "Order cannot be cancelled at this stage" });
     }
-
-    // Recover Inventory
-    if (order.inventoryReserved) {
-      await Promise.all(
-        order.items.map((item) =>
-          Product.findByIdAndUpdate(item.product, { $inc: { stock: item.quantity } })
-        )
-      );
-      order.inventoryReserved = false;
-    }
-
-    order.status = "cancelled";
-    await order.save();
-
+    await orderService.cancelOrder(order);
     res.json({ message: "Order cancelled successfully", order });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendError(res, err);
   }
 };
 
 exports.getMyOrders = async (req, res) => {
   try {
-    const decoded = getUserFromToken(req);
-    if (!decoded) return res.status(401).json({ message: "Unauthorized" });
-    const orders = await Order.find({ user: decoded.id }).populate("items.product").sort({ createdAt: -1 });
+    const orders = await Order.find({ user: req.user._id }).populate("items.product").sort({ createdAt: -1 });
     res.json(orders);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendError(res, err);
   }
 };
 
 exports.getOrderById = async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id).populate("items.product");
-    if (!order || !canAccessOrder(req, order)) return res.status(404).json({ message: "Order not found" });
-    res.json(order);
+    const order = await loadOwnOrder(req, res, { populate: true });
+    if (order) res.json(order);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendError(res, err);
+  }
+};
+
+exports.returnOrder = async (req, res) => {
+  try {
+    const order = await loadOwnOrder(req, res);
+    if (!order) return;
+    if (order.status !== "delivered") {
+      return res.status(400).json({ message: "Only delivered orders can be returned" });
+    }
+    order.status = "returned_requested";
+    await order.save();
+    res.json({ message: "Return request submitted. Our executive will contact you." });
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
 exports.getInvoice = async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id).populate("items.product");
-    if (!order || !canAccessOrder(req, order)) return res.status(404).send("Order not found");
+    const order = await loadOwnOrder(req, res);
+    if (!order) return;
+    const a = order.shippingAddress || {};
+    const e = escapeHtml;
+    // Older orders have no stored breakdown; derive it from the items.
+    const itemsTotal = order.items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const subtotal = order.subtotal ?? itemsTotal;
 
     const html = `
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Invoice - ${order.orderId || order._id}</title>
+        <title>Invoice - ${e(order.orderId || order._id)}</title>
         <style>
           body { font-family: 'Inter', sans-serif; padding: 40px; color: #333; }
           .header { display: flex; justify-content: space-between; border-bottom: 2px solid #eee; padding-bottom: 20px; }
@@ -159,7 +134,7 @@ exports.getInvoice = async (req, res) => {
           <div class="logo">🌿 FARM FRESH</div>
           <div class="invoice-details">
             <h2 style="margin:0">INVOICE</h2>
-            <p style="margin:5px 0">ID: ${order.orderId || order._id}</p>
+            <p style="margin:5px 0">ID: ${e(order.orderId || order._id)}</p>
             <p style="margin:0">${new Date(order.createdAt).toLocaleDateString()}</p>
           </div>
         </div>
@@ -171,10 +146,10 @@ exports.getInvoice = async (req, res) => {
           </div>
           <div class="address-box">
             <h3>Ship To</h3>
-            <p><strong>${order.shippingAddress.name}</strong><br/>
-            ${order.shippingAddress.street}<br/>
-            ${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}<br/>
-            Phone: ${order.shippingAddress.phone}</p>
+            <p><strong>${e(a.name)}</strong><br/>
+            ${e(a.street)}<br/>
+            ${e(a.city)}, ${e(a.state)} - ${e(a.pincode)}<br/>
+            Phone: ${e(a.phone)}</p>
           </div>
         </div>
 
@@ -190,20 +165,21 @@ exports.getInvoice = async (req, res) => {
           <tbody>
             ${order.items.map(i => `
               <tr>
-                <td>${i.name}</td>
-                <td>${i.quantity}</td>
-                <td>₹${i.price.toFixed(2)}</td>
-                <td>₹${(i.quantity * i.price).toFixed(2)}</td>
+                <td>${e(i.name)}</td>
+                <td>${e(i.quantity)}</td>
+                <td>₹${money(i.price)}</td>
+                <td>₹${money(i.quantity * i.price)}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
         <div class="totals">
-          <div><span>Subtotal</span><span>₹${(order.totalPrice - (order.totalPrice > 499 ? 0 : 49) - (order.giftOptions?.isGift ? 50 : 0)).toFixed(2)}</span></div>
-          <div><span>Shipping</span><span>${order.totalPrice > 499 ? "0.00" : "49.00"}</span></div>
-          ${order.giftOptions?.isGift ? `<div><span>Gift Wrap</span><span>50.00</span></div>` : ""}
-          <div class="grand-total"><span>Grand Total</span><span>₹${order.totalPrice.toFixed(2)}</span></div>
+          <div><span>Subtotal</span><span>₹${money(subtotal)}</span></div>
+          <div><span>Shipping</span><span>₹${money(order.shippingCost)}</span></div>
+          ${order.giftWrapCost ? `<div><span>Gift Wrap</span><span>₹${money(order.giftWrapCost)}</span></div>` : ""}
+          ${order.discount ? `<div><span>Discount${order.couponCode ? ` (${e(order.couponCode)})` : ""}</span><span>-₹${money(order.discount)}</span></div>` : ""}
+          <div class="grand-total"><span>Grand Total</span><span>₹${money(order.totalPrice)}</span></div>
         </div>
 
         <div class="footer">
@@ -213,25 +189,12 @@ exports.getInvoice = async (req, res) => {
       </body>
       </html>
     `;
-    res.send(html);
+    res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    res.set("Cache-Control", "private, no-store");
+    res.type("html").send(html);
   } catch (err) {
+    console.error(err);
     res.status(500).send("Error generating invoice");
   }
 };
 
-exports.returnOrder = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
-    if (!order || !canAccessOrder(req, order)) return res.status(404).json({ message: "Order not found" });
-
-    if (order.status !== "delivered") {
-      return res.status(400).json({ message: "Only delivered orders can be returned" });
-    }
-
-    order.status = "returned_requested";
-    await order.save();
-    res.json({ message: "Return request submitted. Our executive will contact you." });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};

@@ -1,3 +1,4 @@
+require("./env");
 // API smoke tests. These run without MongoDB: they only hit paths that
 // answer before touching the database (auth checks, input validation, 404s).
 const { test, before, after } = require("node:test");
@@ -35,7 +36,8 @@ test("unknown route returns 404", async () => {
 test("GET /auth/me without a token returns 401", async () => {
   const res = await request("/auth/me");
   assert.equal(res.status, 401);
-  assert.equal((await res.json()).message, "Unauthorized");
+  // /auth/me is behind protect(), which explains how to get access.
+  assert.match((await res.json()).message, /not logged in/i);
 });
 
 test("GET /auth/me with an invalid token returns 401", async () => {
@@ -64,10 +66,11 @@ test("POST /auth/register with missing fields returns 400", async () => {
   assert.equal((await res.json()).message, "All fields are required");
 });
 
-test("POST /payment/create-intent with no amount returns 400", async () => {
-  const res = await request("/payment/create-intent", { method: "POST", body: {} });
-  assert.equal(res.status, 400);
-  assert.equal((await res.json()).message, "Invalid amount");
+// The amount is now priced on the server from the cart, so the endpoint needs a login
+// and no longer takes an amount from the client.
+test("POST /payment/create-intent without a token returns 401", async () => {
+  const res = await request("/payment/create-intent", { method: "POST", body: { amount: 1 } });
+  assert.equal(res.status, 401);
 });
 
 test("CORS allows the local frontend origin", async () => {

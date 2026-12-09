@@ -21,36 +21,47 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Handle token refresh
+// Response Interceptor: refresh the access token once on 401.
+// Concurrent 401s share one refresh request instead of each starting their own.
+let refreshPromise = null;
+
+const refreshAccessToken = () => {
+  if (!refreshPromise) {
+    const refreshToken = localStorage.getItem("ff_refresh");
+    refreshPromise = (refreshToken
+      ? axios.post(`${API_BASE}/auth/refresh-token`, { refreshToken }).then((res) => {
+          localStorage.setItem("ff_token", res.data.accessToken);
+          if (res.data.refreshToken) localStorage.setItem("ff_refresh", res.data.refreshToken);
+          return res.data.accessToken;
+        })
+      : Promise.reject(new Error("No refresh token"))
+    ).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+};
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    
-    // If error is 401 and we haven't retried yet
-    if (error.response?.status === 401 && !originalRequest._retry) {
+
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && localStorage.getItem("ff_refresh")) {
       originalRequest._retry = true;
-      
-      const refreshToken = localStorage.getItem("ff_refresh");
-      if (refreshToken) {
-        try {
-          const res = await axios.post(`${API_BASE}/auth/refresh-token`, { refreshToken });
-          const { accessToken } = res.data;
-          
-          localStorage.setItem("ff_token", accessToken);
-          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          
-          return api(originalRequest);
-        } catch (refreshError) {
-          // Refresh token failed, clear everything and redirect to login
-          localStorage.removeItem("ff_token");
-          localStorage.removeItem("ff_refresh");
-          window.location.href = "/login";
-          return Promise.reject(refreshError);
-        }
+      try {
+        const accessToken = await refreshAccessToken();
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        // Session is over: clear it and send the user to log in.
+        localStorage.removeItem("ff_token");
+        localStorage.removeItem("ff_refresh");
+        if (window.location.pathname !== "/login") window.location.href = "/login";
+        return Promise.reject(refreshError);
       }
     }
-    
+
     return Promise.reject(error);
   }
 );

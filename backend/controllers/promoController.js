@@ -1,45 +1,26 @@
 const Coupon = require("../models/Coupon");
 const Product = require("../models/Product");
+const { computeCouponDiscount, PricingError } = require("../services/pricingService");
 
+// Preview a coupon for the cart total the client shows. The real discount is
+// recomputed from server prices when the order is placed.
 exports.validateCoupon = async (req, res) => {
   try {
     const { code, totalPrice } = req.body;
-    const coupon = await Coupon.findOne({ code: code.toUpperCase(), isActive: true });
-
-    if (!coupon) return res.status(404).json({ message: "Invalid or expired coupon code" });
-
-    if (new Date() > coupon.expiryDate) {
-      coupon.isActive = false;
-      await coupon.save();
-      return res.status(400).json({ message: "Coupon has expired" });
+    if (typeof code !== "string" || !code.trim()) {
+      return res.status(400).json({ message: "Enter a coupon code" });
     }
-
-    if (totalPrice < coupon.minPurchase) {
-      return res.status(400).json({ message: `Minimum purchase of ₹${coupon.minPurchase} required` });
+    const subtotal = Number(totalPrice);
+    if (!Number.isFinite(subtotal) || subtotal < 0) {
+      return res.status(400).json({ message: "Invalid cart total" });
     }
-
-    if (coupon.usedCount >= coupon.usageLimit) {
-      return res.status(400).json({ message: "Coupon usage limit reached" });
-    }
-
-    let discount = 0;
-    if (coupon.discountType === "percentage") {
-      discount = (totalPrice * coupon.discountValue) / 100;
-      if (coupon.maxDiscount && discount > coupon.maxDiscount) {
-        discount = coupon.maxDiscount;
-      }
-    } else {
-      discount = coupon.discountValue;
-    }
-
-    res.json({
-      message: "Coupon applied!",
-      discount,
-      code: coupon.code,
-      type: coupon.discountType
-    });
+    const coupon = await Coupon.findOne({ code: code.trim().toUpperCase() });
+    const discount = computeCouponDiscount(coupon, subtotal);
+    res.json({ message: "Coupon applied!", discount, code: coupon.code, type: coupon.discountType });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (err instanceof PricingError) return res.status(err.status).json({ message: err.message });
+    console.error(err);
+    res.status(500).json({ message: "Could not validate coupon" });
   }
 };
 

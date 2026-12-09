@@ -8,6 +8,12 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+const escapeHtml = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// FRONTEND_URL may list several origins; links use the first.
+const frontendUrl = () => (process.env.FRONTEND_URL || "http://localhost:5173").split(",")[0].trim().replace(/\/$/, "");
+
 const sendEmail = async ({ to, subject, html }) => {
   try {
     await transporter.sendMail({
@@ -74,9 +80,9 @@ exports.sendWelcomeEmail = (to, name) =>
     subject: "Welcome to FarmFresh! 🌿",
     html: `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:auto;padding:32px;background:#f9fafb;border-radius:16px">
-        <h2 style="color:#15803d">Welcome, ${name}! 🌿</h2>
+        <h2 style="color:#15803d">Welcome, ${escapeHtml(name)}! 🌿</h2>
         <p style="color:#374151">Thank you for joining FarmFresh. Explore our fresh organic produce and get 15% off your first order!</p>
-        <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/products" style="display:inline-block;background:#15803d;color:white;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:700;margin:16px 0">Start Shopping</a>
+        <a href="${frontendUrl()}/products" style="display:inline-block;background:#15803d;color:white;padding:14px 28px;border-radius:12px;text-decoration:none;font-weight:700;margin:16px 0">Start Shopping</a>
       </div>
     `,
   });
@@ -90,11 +96,11 @@ exports.sendLoginAlertEmail = (to, { ip, device, time }) =>
         <h2 style="color:#111827">🔐 New Login Detected</h2>
         <p style="color:#374151">A new login was detected on your account:</p>
         <ul style="color:#374151">
-          <li>Time: ${time}</li>
-          <li>IP: ${ip}</li>
-          <li>Device: ${device}</li>
+          <li>Time: ${escapeHtml(time)}</li>
+          <li>IP: ${escapeHtml(ip)}</li>
+          <li>Device: ${escapeHtml(device)}</li>
         </ul>
-        <p style="color:#9ca3af;font-size:12px">If this was you, no action needed. Otherwise, <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/profile">secure your account</a>.</p>
+        <p style="color:#9ca3af;font-size:12px">If this was you, no action needed. Otherwise, <a href="${frontendUrl()}/profile">secure your account</a>.</p>
       </div>
     `,
   });

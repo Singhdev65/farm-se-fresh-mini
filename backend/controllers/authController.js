@@ -3,41 +3,59 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { OAuth2Client } = require("google-auth-library");
 const emailService = require("../services/emailService");
-const { JWT_SECRET, JWT_REFRESH_SECRET, getUserFromToken } = require("../config/jwt");
+const auth = require("../services/authSecurity");
 
+const bcrypt = require("bcryptjs");
 
-const signAccessToken = (id) =>
-  jwt.sign({ id }, JWT_SECRET, { expiresIn: "15m" });
+const googleClient = new OAuth2Client();
+// Compared against when the email is unknown, so login timing doesn't reveal which emails exist.
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 12);
 
-const signRefreshToken = (id) =>
-  jwt.sign({ id }, JWT_REFRESH_SECRET, { expiresIn: "30d" });
+const { getUserFromToken } = require("../config/jwt");
 
+const fail = (res, err) => {
+  console.error(err);
+  res.status(500).json({ message: "Something went wrong. Please try again." });
+};
+
+const sendBlocked = (res, user) => {
+  const block = auth.accountBlock(user);
+  if (block) {
+    res.status(block.status).json({ message: block.message });
+    return true;
+  }
+  return false;
+};
+
+const SAFE_USER_FIELDS = "-password -otpCode -otpAttempts -twoFactorSecret -lastTotpStep -refreshTokens -passwordResetToken -passwordResetExpires";
 
 // ─── REGISTER ────────────────────────────────────────────────────────────────
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, phone } = req.body;
-    if (!name || !email || !password) return res.status(400).json({ message: "All fields are required" });
+    const { name, password, phone } = req.body;
+    const email = auth.normalizeEmail(req.body.email);
+    if (typeof name !== "string" || !name.trim() || !email || !password) {
+      return res.status(400).json({ message: "All fields are required" });
+    }
+    if (!auth.isEmail(email)) return res.status(400).json({ message: "Enter a valid email address" });
+    const pwError = auth.validatePassword(password);
+    if (pwError) return res.status(400).json({ message: pwError });
 
-    const exists = await User.findOne({ email });
-    if (exists) return res.status(400).json({ message: "Email already registered" });
+    const existing = await User.findOne({ email });
+    if (existing?.isEmailVerified) return res.status(400).json({ message: "Email already registered" });
 
-    // Generate OTP for verification
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // An unverified account can be claimed again (e.g. the first OTP email was lost).
+    const user = existing || new User({ email });
+    user.name = name.trim().slice(0, 80);
+    user.password = password;
+    user.phone = typeof phone === "string" ? phone.slice(0, 20) : "";
+    const otp = auth.issueOtp(user, "register");
+    await user.save();
 
-    const user = await User.create({
-      name, email, password, phone: phone || "",
-      otpCode: otp,
-      otpExpires: new Date(Date.now() + 10 * 60 * 1000),
-      otpPurpose: "register",
-    });
-
-    await emailService.sendOTPEmail(email, otp);
-    await emailService.sendWelcomeEmail(email, name);
-
+    emailService.sendOTPEmail(email, otp).catch(() => {});
     res.status(201).json({ message: "OTP sent to email. Please verify.", userId: user._id });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -45,200 +63,174 @@ exports.register = async (req, res) => {
 exports.verifyRegisterOTP = async (req, res) => {
   try {
     const { userId, otp } = req.body;
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    if (user.otpCode !== otp || user.otpExpires < Date.now()) {
+    const user = typeof userId === "string" ? await User.findById(userId).catch(() => null) : null;
+    if (!user || !(await auth.verifyOtp(user, otp, "register"))) {
       return res.status(400).json({ message: "Invalid or expired OTP" });
     }
+    if (sendBlocked(res, user)) return;
 
     user.isEmailVerified = true;
-    user.otpCode = undefined;
-    user.otpExpires = undefined;
-    user.otpPurpose = undefined;
     await user.save();
+    emailService.sendWelcomeEmail(user.email, user.name).catch(() => {});
 
-    const accessToken = signAccessToken(user._id);
-    const refreshToken = signRefreshToken(user._id);
-    const device = req.headers["user-agent"]?.slice(0, 100) || "Unknown";
-    user.refreshTokens.push({ token: refreshToken, device, ip: req.ip });
-    await user.save();
-
-    res.json({
-      accessToken,
-      refreshToken,
-      user: { _id: user._id, name: user.name, email: user.email, role: user.role, isEmailVerified: true },
-    });
+    res.json(await auth.completeLogin(user, req));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
 // ─── LOGIN ────────────────────────────────────────────────────────────────────
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ message: "Email and password required" });
+    const email = auth.normalizeEmail(req.body.email);
+    const { password } = req.body;
+    if (!email || typeof password !== "string" || !password) {
+      return res.status(400).json({ message: "Email and password required" });
+    }
 
     const user = await User.findOne({ email });
-    if (!user) return res.status(401).json({ message: "Invalid credentials" });
+    if (!user) {
+      // Spend similar time as a real check so response timing doesn't reveal which emails exist.
+      await bcrypt.compare(password, DUMMY_HASH);
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
 
     if (user.isLocked()) {
       const minutes = Math.ceil((user.lockUntil - Date.now()) / 60000);
-      return res.status(423).json({ message: `Account locked. Try again in ${minutes} minutes.` });
+      return res.status(423).json({ message: `Too many failed attempts. Try again in ${minutes} minutes.` });
     }
 
-    const valid = await user.comparePassword(password);
-    if (!valid) {
+    if (!(await user.comparePassword(password))) {
       await user.incFailedAttempts();
-      const remaining = 5 - user.failedLoginAttempts;
-      return res.status(401).json({
-        message: remaining > 0
-          ? `Invalid credentials. ${remaining} attempt(s) remaining.`
-          : "Account locked for 30 minutes due to too many failed attempts."
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+    if (sendBlocked(res, user)) return;
+    await user.resetFailedAttempts();
+
+    if (!user.isEmailVerified) {
+      const otp = auth.issueOtp(user, "register");
+      await user.save();
+      emailService.sendOTPEmail(user.email, otp).catch(() => {});
+      return res.status(403).json({
+        message: "Please verify your email first. We've sent a code to it: use \"Login with OTP\" to sign in.",
+        requireVerification: true,
+        userId: user._id,
       });
     }
 
-    await user.resetFailedAttempts();
-
-    // If 2FA enabled, return partial token
-    if (user.twoFactorEnabled) {
-      const tempToken = jwt.sign({ id: user._id, require2FA: true }, JWT_SECRET, { expiresIn: "5m" });
-      return res.json({ require2FA: true, tempToken });
+    const result = await auth.completeLogin(user, req);
+    if (!result.require2FA) {
+      emailService.sendLoginAlertEmail(user.email, {
+        ip: req.ip,
+        device: auth.deviceOf(req),
+        time: new Date().toLocaleString(),
+      }).catch(() => {});
     }
-
-    const accessToken = signAccessToken(user._id);
-    const refreshToken = signRefreshToken(user._id);
-    const device = req.headers["user-agent"]?.slice(0, 100) || "Unknown";
-    user.refreshTokens.push({ token: refreshToken, device, ip: req.ip, lastUsed: new Date() });
-    await user.save();
-
-    // Send login alert
-    emailService.sendLoginAlertEmail(user.email, {
-      ip: req.ip,
-      device,
-      time: new Date().toLocaleString(),
-    }).catch(() => {});
-
-    // Update security metadata
-    user.lastLoginIp = req.ip;
-    user.lastLoginDevice = device;
-    await user.save();
-
-    res.json({
-      accessToken,
-      refreshToken,
-      user: { _id: user._id, name: user.name, email: user.email, role: user.role, profilePicture: user.profilePicture, isEmailVerified: user.isEmailVerified, phone: user.phone, twoFactorEnabled: user.twoFactorEnabled, isPremium: user.isPremium },
-    });
+    res.json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
-// ─── SEND OTP (login/phone verify) ───────────────────────────────────────────
+// ─── SEND OTP (login) ─────────────────────────────────────────────────────────
 exports.sendLoginOTP = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = auth.normalizeEmail(req.body.email);
+    if (!auth.isEmail(email)) return res.status(400).json({ message: "Enter a valid email address" });
+
     const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "No account found with this email" });
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    user.otpCode = otp;
-    user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-    user.otpPurpose = "login";
-    await user.save();
-
-    await emailService.sendOTPEmail(email, otp);
-    res.json({ message: "OTP sent to email" });
+    if (user && !user.isBlocked) {
+      const otp = auth.issueOtp(user, "login");
+      await user.save();
+      emailService.sendOTPEmail(email, otp).catch(() => {});
+    }
+    // Same answer whether or not the account exists.
+    res.json({ message: "If an account exists for this email, we've sent a code to it." });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
 // ─── LOGIN WITH OTP ───────────────────────────────────────────────────────────
 exports.loginWithOTP = async (req, res) => {
   try {
-    const { email, otp } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
-    if (user.otpCode !== otp || user.otpExpires < Date.now()) {
+    const email = auth.normalizeEmail(req.body.email);
+    const user = email ? await User.findOne({ email }) : null;
+    // A pending sign-up code also proves the user owns the email.
+    if (!user || !(await auth.verifyOtp(user, req.body.otp, ["login", "register"]))) {
       return res.status(400).json({ message: "Invalid or expired OTP" });
     }
-
-    user.otpCode = undefined;
-    user.otpExpires = undefined;
-    user.otpPurpose = undefined;
-    user.isEmailVerified = true;
-    await user.save();
-
-    const accessToken = signAccessToken(user._id);
-    const refreshToken = signRefreshToken(user._id);
-    user.refreshTokens.push({ token: refreshToken, device: req.headers["user-agent"]?.slice(0, 100) || "Unknown", ip: req.ip });
-    await user.save();
-
-    res.json({
-      accessToken,
-      refreshToken,
-      user: { _id: user._id, name: user.name, email: user.email, role: user.role },
-    });
+    if (sendBlocked(res, user)) return;
+    if (!user.isEmailVerified) {
+      user.isEmailVerified = true;
+      await user.save();
+    }
+    res.json(await auth.completeLogin(user, req));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
 // ─── GOOGLE LOGIN ─────────────────────────────────────────────────────────────
 exports.googleLogin = async (req, res) => {
+  let payload;
   try {
-    const { credential } = req.body;
-    const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ message: "Google sign-in is not configured" });
+    if (typeof req.body.credential !== "string") return res.status(400).json({ message: "Missing Google credential" });
+    const ticket = await googleClient.verifyIdToken({
+      idToken: req.body.credential,
       audience: process.env.GOOGLE_CLIENT_ID,
     });
-    const { name, email, picture, sub: googleId } = ticket.getPayload();
+    payload = ticket.getPayload();
+  } catch {
+    return res.status(401).json({ message: "Google authentication failed" });
+  }
 
-    let user = await User.findOne({ $or: [{ googleId }, { email }] });
-    if (!user) {
-      user = await User.create({ name, email, googleId, profilePicture: picture, isEmailVerified: true });
-    } else if (!user.googleId) {
-      user.googleId = googleId;
-      if (!user.profilePicture) user.profilePicture = picture;
-      await user.save();
+  try {
+    const { name, picture, sub: googleId, email_verified: emailVerified } = payload;
+    const email = auth.normalizeEmail(payload.email);
+    // Linking by email is only safe when Google has verified that the user owns it.
+    if (!email || emailVerified !== true) {
+      return res.status(401).json({ message: "Your Google email address is not verified" });
     }
 
-    const accessToken = signAccessToken(user._id);
-    const refreshToken = signRefreshToken(user._id);
-    user.refreshTokens.push({ token: refreshToken, device: "Google OAuth", ip: req.ip });
+    let user = await User.findOne({ googleId });
+    if (!user) user = await User.findOne({ email });
+    if (!user) {
+      user = new User({ name: name || email.split("@")[0], email, googleId, profilePicture: picture || "", isEmailVerified: true });
+    } else {
+      if (!user.googleId) user.googleId = googleId;
+      if (!user.profilePicture && picture) user.profilePicture = picture;
+      user.isEmailVerified = true;
+    }
+    if (sendBlocked(res, user)) return;
     await user.save();
 
-    res.json({
-      accessToken,
-      refreshToken,
-      user: { _id: user._id, name: user.name, email: user.email, role: user.role, profilePicture: user.profilePicture },
-    });
+    res.json(await auth.completeLogin(user, req, "Google OAuth"));
   } catch (err) {
-    res.status(401).json({ message: "Google authentication failed: " + err.message });
+    fail(res, err);
   }
 };
 
 // ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────
 exports.forgotPassword = async (req, res) => {
+  const generic = { message: "If that email exists, a reset link was sent." };
   try {
-    const { email } = req.body;
+    const email = auth.normalizeEmail(req.body.email);
+    if (!auth.isEmail(email)) return res.status(400).json({ message: "Enter a valid email address" });
     const user = await User.findOne({ email });
-    if (!user) return res.json({ message: "If that email exists, a reset link was sent." });
+    if (!user || user.isBlocked) return res.json(generic);
 
     const token = crypto.randomBytes(32).toString("hex");
-    user.passwordResetToken = crypto.createHash("sha256").update(token).digest("hex");
+    user.passwordResetToken = auth.sha256(token);
     user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1h
     await user.save();
 
-    const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/reset-password?token=${token}`;
-    await emailService.sendPasswordResetEmail(email, resetUrl);
-
-    res.json({ message: "Password reset link sent to your email." });
+    const frontend = (process.env.FRONTEND_URL || "http://localhost:5173").split(",")[0].trim();
+    emailService.sendPasswordResetEmail(email, `${frontend}/reset-password?token=${token}`).catch(() => {});
+    res.json(generic);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -246,9 +238,14 @@ exports.forgotPassword = async (req, res) => {
 exports.resetPassword = async (req, res) => {
   try {
     const { token, password } = req.body;
-    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+      return res.status(400).json({ message: "Invalid or expired reset token" });
+    }
+    const pwError = auth.validatePassword(password);
+    if (pwError) return res.status(400).json({ message: pwError });
+
     const user = await User.findOne({
-      passwordResetToken: hashedToken,
+      passwordResetToken: auth.sha256(token),
       passwordResetExpires: { $gt: Date.now() },
     });
     if (!user) return res.status(400).json({ message: "Invalid or expired reset token" });
@@ -256,12 +253,14 @@ exports.resetPassword = async (req, res) => {
     user.password = password;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
     user.refreshTokens = []; // logout all devices
     await user.save();
 
     res.json({ message: "Password reset successfully. Please login." });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -270,34 +269,51 @@ exports.getMe = async (req, res) => {
   try {
     const decoded = getUserFromToken(req);
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
-    const user = await User.findById(decoded.id).select("-password -otpCode -twoFactorSecret -refreshTokens -passwordResetToken");
+    const user = await User.findById(decoded.id).select(SAFE_USER_FIELDS);
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (sendBlocked(res, user)) return;
     res.json(user);
   } catch (err) {
-    res.status(401).json({ message: "Invalid token" });
+    fail(res, err);
   }
 };
 
 // ─── REFRESH TOKEN ────────────────────────────────────────────────────────────
 exports.refreshToken = async (req, res) => {
+  const invalid = () => res.status(401).json({ message: "Invalid refresh token" });
   try {
     const { refreshToken } = req.body;
-    if (!refreshToken) return res.status(401).json({ message: "Refresh token required" });
+    if (typeof refreshToken !== "string" || !refreshToken) return invalid();
 
-    const decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET);
+    let decoded;
+    try {
+      decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    } catch {
+      return invalid();
+    }
     const user = await User.findById(decoded.id);
-    if (!user) return res.status(401).json({ message: "User not found" });
+    if (!user) return invalid();
 
-    const tokenEntry = user.refreshTokens.find((t) => t.token === refreshToken);
-    if (!tokenEntry) return res.status(401).json({ message: "Invalid refresh token" });
+    const session = auth.findSession(user, refreshToken);
+    if (!session) return invalid();
+    if (auth.accountBlock(user)) {
+      user.refreshTokens = [];
+      await user.save();
+      return sendBlocked(res, user);
+    }
+    if (user.isActive === false) return invalid();
 
-    tokenEntry.lastUsed = new Date();
+    // Upgrade sessions created before tokens were hashed.
+    if (session.token) {
+      session.tokenHash = auth.sha256(refreshToken);
+      session.token = undefined;
+    }
+    session.lastUsed = new Date();
     await user.save();
 
-    const newAccessToken = signAccessToken(user._id);
-    res.json({ accessToken: newAccessToken });
-  } catch {
-    res.status(401).json({ message: "Invalid refresh token" });
+    res.json({ accessToken: auth.signAccessToken(user._id) });
+  } catch (err) {
+    fail(res, err);
   }
 };
 
@@ -307,9 +323,10 @@ exports.getSessions = async (req, res) => {
     const decoded = getUserFromToken(req);
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
     const user = await User.findById(decoded.id);
+    if (!user) return res.status(401).json({ message: "Unauthorized" });
     res.json(user.refreshTokens.map(({ device, ip, createdAt, lastUsed }) => ({ device, ip, createdAt, lastUsed })));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -321,7 +338,7 @@ exports.logoutAll = async (req, res) => {
     await User.findByIdAndUpdate(decoded.id, { $set: { refreshTokens: [] } });
     res.json({ message: "Logged out from all devices" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -331,16 +348,37 @@ exports.updateProfile = async (req, res) => {
     const decoded = getUserFromToken(req);
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
 
-    const allowed = ["name", "phone", "gender", "birthday", "language", "currency", "notificationPreferences"];
     const updates = {};
-    allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
+    const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
+    if (str(req.body.name, 80)) updates.name = str(req.body.name, 80);
+    if (str(req.body.phone, 20) !== undefined) updates.phone = str(req.body.phone, 20);
+    if (req.body.gender !== undefined) updates.gender = req.body.gender;
+    if (req.body.birthday !== undefined) updates.birthday = req.body.birthday || undefined;
+    if (str(req.body.language, 10)) updates.language = str(req.body.language, 10);
+    if (str(req.body.currency, 3)) updates.currency = str(req.body.currency, 3).toUpperCase();
+
+    // Multipart forms send nested objects as JSON strings.
+    let prefs = req.body.notificationPreferences;
+    if (typeof prefs === "string") {
+      try { prefs = JSON.parse(prefs); } catch { prefs = undefined; }
+    }
+    if (prefs && typeof prefs === "object") {
+      for (const k of ["email", "sms", "orderUpdates", "promotions"]) {
+        if (typeof prefs[k] === "boolean") updates[`notificationPreferences.${k}`] = prefs[k];
+      }
+    }
 
     if (req.file) updates.profilePicture = `/uploads/${req.file.filename}`;
 
-    const user = await User.findByIdAndUpdate(decoded.id, updates, { new: true }).select("-password -otpCode -twoFactorSecret -refreshTokens");
+    const user = await User.findByIdAndUpdate(decoded.id, { $set: updates }, { returnDocument: "after", runValidators: true })
+      .select(SAFE_USER_FIELDS);
+    if (!user) return res.status(404).json({ message: "User not found" });
     res.json(user);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (err.name === "ValidationError" || err.name === "CastError") {
+      return res.status(400).json({ message: "Invalid profile data" });
+    }
+    fail(res, err);
   }
 };
 
@@ -351,17 +389,24 @@ exports.changePassword = async (req, res) => {
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
 
     const { currentPassword, newPassword } = req.body;
-    const user = await User.findById(decoded.id);
+    const pwError = auth.validatePassword(newPassword);
+    if (pwError) return res.status(400).json({ message: pwError });
 
-    if (!(await user.comparePassword(currentPassword))) {
+    const user = await User.findById(decoded.id);
+    if (!user) return res.status(401).json({ message: "Unauthorized" });
+    // Accounts created with Google or OTP have no password yet and may set one.
+    if (user.password && !(await user.comparePassword(String(currentPassword ?? "")))) {
       return res.status(401).json({ message: "Current password is incorrect" });
     }
 
     user.password = newPassword;
+    // Sign out every other device; this one keeps working until its access token expires.
+    user.refreshTokens = [];
     await user.save();
-    res.json({ message: "Password changed successfully" });
+    const tokens = await auth.startSession(user, req);
+    res.json({ message: "Password changed successfully", ...tokens });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -373,7 +418,7 @@ exports.deactivateAccount = async (req, res) => {
     await User.findByIdAndUpdate(decoded.id, { isActive: false, deactivatedAt: new Date(), refreshTokens: [] });
     res.json({ message: "Account deactivated" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
 
@@ -382,22 +427,39 @@ exports.deleteAccount = async (req, res) => {
   try {
     const decoded = getUserFromToken(req);
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
+
+    const Address = require("../models/Address");
+    const Cart = require("../models/Cart");
+    const Wishlist = require("../models/Wishlist");
+    const Order = require("../models/Order");
+
+    // Orders are kept for accounting and tax records, but personal details are removed.
+    await Order.updateMany(
+      { user: decoded.id },
+      { $set: { "shippingAddress.name": "Deleted user", "shippingAddress.phone": "", "shippingAddress.street": "", "shippingAddress.landmark": "", "giftOptions.giftMessage": "" } }
+    );
+    await Promise.all([
+      Address.deleteMany({ user: decoded.id }),
+      Cart.deleteMany({ userId: String(decoded.id) }),
+      Wishlist.deleteMany({ user: decoded.id }),
+    ]);
     await User.findByIdAndDelete(decoded.id);
     res.json({ message: "Account permanently deleted" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };
+
 // ─── DOWNLOAD PERSONAL DATA ───────────────────────────────────────────────────
 exports.downloadData = async (req, res) => {
   try {
     const decoded = getUserFromToken(req);
     if (!decoded) return res.status(401).json({ message: "Unauthorized" });
 
-    const user = await User.findById(decoded.id).select("-password -otpCode -twoFactorSecret");
+    const user = await User.findById(decoded.id).select(SAFE_USER_FIELDS);
     const Address = require("../models/Address");
     const Order = require("../models/Order");
-    
+
     const addresses = await Address.find({ user: decoded.id });
     const orders = await Order.find({ user: decoded.id });
 
@@ -413,6 +475,6 @@ exports.downloadData = async (req, res) => {
     res.setHeader("Content-Disposition", `attachment; filename=farmfresh_data_${decoded.id}.json`);
     res.send(JSON.stringify(dataReport, null, 2));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    fail(res, err);
   }
 };

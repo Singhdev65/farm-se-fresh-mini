@@ -44,7 +44,7 @@ exports.removeFromWishlist = async (req, res) => {
     const wishlist = await Wishlist.findOneAndUpdate(
       { user: decoded.id },
       { $pull: { products: req.params.productId } },
-      { new: true }
+      { returnDocument: "after" }
     ).populate("products");
 
     res.json(wishlist?.products || []);
