@@ -19,7 +19,7 @@ test("env: required keys must be set", () => {
 
 test("env: production also needs Stripe, email and FRONTEND_URL, and long secrets", () => {
   const { errors } = validateEnv({ ...good, NODE_ENV: "production", JWT_SECRET: "short" });
-  for (const k of ["FRONTEND_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "EMAIL_USER", "JWT_SECRET should"]) {
+  for (const k of ["FRONTEND_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "Email is not set up", "JWT_SECRET should"]) {
     assert.ok(errors.some((e) => e.startsWith(k)), k);
   }
 });

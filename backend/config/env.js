@@ -1,6 +1,8 @@
+const { checkEmailEnv, providerName } = require("../services/emailTransport");
+
 // Validate configuration once at startup and fail fast with a clear list of problems.
 const REQUIRED = ["MONGO_URI", "JWT_SECRET", "JWT_REFRESH_SECRET"];
-const REQUIRED_IN_PRODUCTION = ["FRONTEND_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "EMAIL_USER", "EMAIL_PASS"];
+const REQUIRED_IN_PRODUCTION = ["FRONTEND_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
 const PLACEHOLDER = /^(your_|changeme|placeholder)|_placeholder$/i;
 
 const validateEnv = (env = process.env) => {
@@ -30,6 +32,13 @@ const validateEnv = (env = process.env) => {
     const origins = (env.FRONTEND_URL || "").split(",").map((s) => s.trim()).filter(Boolean);
     if (origins.some((o) => !o.startsWith("https://"))) warnings.push("FRONTEND_URL should use https:// in production");
   }
+  const emailProblems = checkEmailEnv(env);
+  for (const key of ["EMAIL_FROM", "EMAIL_API_KEY", "SMTP_USER", "SMTP_PASS", "EMAIL_USER", "EMAIL_PASS"]) {
+    if (env[key] && PLACEHOLDER.test(env[key])) emailProblems.push(`${key} still has the example value`);
+  }
+  if (isProd && providerName(env) === "log") errors.push("Email is not set up: set EMAIL_PROVIDER and its settings (see README)");
+  (isProd ? errors : warnings).push(...emailProblems);
+  if (!isProd && providerName(env) === "log") warnings.push("EMAIL_PROVIDER is log: emails are printed, not sent");
   if (env.S3_BUCKET && !env.S3_PUBLIC_URL) errors.push("S3_PUBLIC_URL is required when S3_BUCKET is set");
   if (isProd && !env.S3_BUCKET) warnings.push("S3_BUCKET is not set: uploaded images are stored on this server's disk");
   if (!env.GOOGLE_CLIENT_ID) warnings.push("GOOGLE_CLIENT_ID is not set: Google sign-in is disabled");

@@ -57,7 +57,7 @@ The server checks these at startup. It refuses to start if anything required is 
 | `FRONTEND_URL` | production | Allowed browser origins, comma-separated (e.g. `https://shop.example.com,https://www.shop.example.com`). Only these are allowed in production. The first one is used in email links. |
 | `STRIPE_SECRET_KEY` | production | `sk_live_...` in production |
 | `STRIPE_WEBHOOK_SECRET` | production | From the Stripe webhook endpoint (see below) |
-| `EMAIL_SERVICE`, `EMAIL_USER`, `EMAIL_PASS` | production | Nodemailer settings (for Gmail, use an app password) |
+| `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_API_KEY` or `SMTP_*` | production | Where emails are sent from. See [Email](#email) |
 | `GOOGLE_CLIENT_ID` | optional | Enables Google sign-in |
 | `NODE_ENV` | | `production` in production |
 | `PORT` | | Default `5000` |
@@ -91,7 +91,8 @@ Each vendor gets their own deployment (database, API and web app). Everything th
    - **Checkout:** `checkout.paymentMethods` (`card`, `upi`, `cod`), `giftWrapFee`, `deliverySlots`, `cardMinimum`.
    - **Tax:** `tax` and `invoice`. See [Tax and invoices](#tax-and-invoices).
    - **Features:** turn `giftWrap`, `deliverySlots`, `flashSales` and `premiumMembership` on or off.
-   - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder, emails), `heroImages`, `featuredCategories`.
+   - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder), `heroImages`, `featuredCategories`.
+   - **Emails:** `emails` (from name, reply-to, footer, and the wording of each email). See [Email](#email).
 3. Set the `VITE_STORE_*` values in `frontend/.env` to match.
 4. Start the API. It validates the file and refuses to start with a list of problems if anything is wrong.
 
@@ -170,7 +171,42 @@ Every new order gets a sequential invoice number (`INV-000001`, `INV-000002`, ..
 
 This covers what a tax invoice shows. It does not file returns or check that rates are correct for your products: confirm those with your accountant.
 
-Still to come for a full vendor template: a transactional email provider.
+### Email
+
+The store sends these emails: sign-in code, password reset, welcome, order confirmation (items, totals and tax), order status updates and new sign-in alerts. Each vendor sends from their own domain through the provider of their choice. Set it in `backend/.env`:
+
+| `EMAIL_PROVIDER` | Also set | Notes |
+| --- | --- | --- |
+| `resend` | `EMAIL_API_KEY`, `EMAIL_FROM` | [Resend](https://resend.com) |
+| `sendgrid` | `EMAIL_API_KEY`, `EMAIL_FROM` | [SendGrid](https://sendgrid.com) |
+| `postmark` | `EMAIL_API_KEY` (server token), `EMAIL_FROM`, optional `POSTMARK_STREAM` (default `outbound`) | [Postmark](https://postmarkapp.com) |
+| `smtp` | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Any mail server, or a provider's SMTP relay (Amazon SES, Mailgun, Brevo, Zoho...). Port 465 uses TLS from the start; set `SMTP_SECURE` to override |
+| `log` | | Prints emails to the API log instead of sending. The default in development |
+
+`EMAIL_FROM` is an address like `orders@bloomandbean.com` or `"Bloom & Bean" <orders@bloomandbean.com>`. Verify its domain with the provider (SPF and DKIM records) or mail will land in spam or be refused. Older setups with `EMAIL_SERVICE=gmail`, `EMAIL_USER` and `EMAIL_PASS` keep working as SMTP. In production the API refuses to start if email is not set up.
+
+After deploying, open **Store admin → Store settings** and press **Send me a test email**. The page also shows the provider in use and any setup problems.
+
+The wording lives in the store config under `emails`:
+
+```json
+"emails": {
+  "fromName": "Bloom & Bean",
+  "replyTo": "hello@bloomandbean.com",
+  "footer": "You are receiving this email because you have an account at {{storeName}}.",
+  "templates": {
+    "orderConfirmation": { "heading": "Your coffee is on the way soon", "intro": "Thanks for order #{{orderId}}." },
+    "orderStatus": { "statuses": ["shipped", "delivered"] },
+    "loginAlert": { "enabled": false }
+  }
+}
+```
+
+- `fromName` overrides the display name (default: the store name). `replyTo` defaults to `contact.email`.
+- Each template has `subject`, `heading`, `intro` and (where there is a link) `button`. Any you leave out keep the default. Text can use `{{storeName}}`, `{{shortName}}`, `{{supportEmail}}` and `{{name}}`, plus `{{code}}`/`{{minutes}}` (sign-in code), `{{minutes}}` (password reset), `{{orderId}}`, `{{total}}`, `{{invoiceNumber}}`, `{{deliveryEstimate}}` (order confirmation), `{{orderId}}`/`{{status}}` (order status), `{{time}}`, `{{ip}}`, `{{device}}` (sign-in alert). Values are escaped, so customer names can't inject HTML.
+- `welcome`, `orderConfirmation`, `orderStatus` and `loginAlert` can be switched off with `"enabled": false`. The sign-in code and password reset emails are always sent.
+- `orderStatus.statuses` lists which status changes made in the admin panel email the customer.
+- Emails use the store's logo and colours. A failed send is logged and never blocks a sign-in or an order.
 
 ## Deploying
 
