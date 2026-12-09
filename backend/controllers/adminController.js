@@ -4,15 +4,30 @@ const Order = require("../models/Order");
 
 // Admin lists are capped; pass ?limit= (max 1000).
 const pageLimit = (req) => Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
+const pageNumber = (req) => Math.max(parseInt(req.query.page, 10) || 1, 1);
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // ─── USER MANAGEMENT ─────────────────────────────────────────────────────────
 
+// GET /admin/users?search=&role=&page=&limit=  (total in X-Total-Count)
 exports.getAllUsers = async (req, res) => {
   try {
-    const users = await User.find()
-      .select("-password -refreshTokens -otpCode -twoFactorSecret -passwordResetToken -lastTotpStep")
-      .sort("-createdAt")
-      .limit(pageLimit(req));
+    const filter = {};
+    if (typeof req.query.search === "string" && req.query.search.trim()) {
+      const re = new RegExp(escapeRegex(req.query.search.trim().slice(0, 100)), "i");
+      filter.$or = [{ name: re }, { email: re }, { phone: re }];
+    }
+    if (["user", "admin"].includes(req.query.role)) filter.role = req.query.role;
+    const limit = pageLimit(req);
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select("-password -refreshTokens -otpCode -twoFactorSecret -passwordResetToken -lastTotpStep -kycDocument")
+        .sort("-createdAt")
+        .skip((pageNumber(req) - 1) * limit)
+        .limit(limit),
+      User.countDocuments(filter),
+    ]);
+    res.set("X-Total-Count", String(total));
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -91,9 +106,25 @@ exports.moderateProduct = async (req, res) => {
 
 // ─── ORDER MANAGEMENT ────────────────────────────────────────────────────────
 
+// GET /admin/orders?status=&paymentStatus=&search=&page=&limit=  (total in X-Total-Count)
 exports.getAllOrdersAdmin = async (req, res) => {
   try {
-    const orders = await Order.find().populate("user", "name email").sort("-createdAt").limit(pageLimit(req));
+    const filter = {};
+    const { status, paymentStatus, search } = req.query;
+    if (Order.schema.path("status").enumValues.includes(status)) filter.status = status;
+    if (Order.schema.path("paymentStatus").enumValues.includes(paymentStatus)) filter.paymentStatus = paymentStatus;
+    if (typeof search === "string" && search.trim()) {
+      const term = search.trim().slice(0, 100);
+      const re = new RegExp(escapeRegex(term), "i");
+      const users = await User.find({ $or: [{ name: re }, { email: re }] }).select("_id").limit(200).lean();
+      filter.$or = [{ orderId: re }, { "shippingAddress.name": re }, { "shippingAddress.phone": re }, { user: { $in: users.map((u) => u._id) } }];
+    }
+    const limit = pageLimit(req);
+    const [orders, total] = await Promise.all([
+      Order.find(filter).populate("user", "name email").sort("-createdAt").skip((pageNumber(req) - 1) * limit).limit(limit),
+      Order.countDocuments(filter),
+    ]);
+    res.set("X-Total-Count", String(total));
     res.json(orders);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -133,7 +164,7 @@ exports.updateOrderStatusAdmin = async (req, res) => {
 exports.getDashboardStats = async (req, res) => {
   try {
     const totalUsers = await User.countDocuments();
-    const totalProducts = await Product.countDocuments();
+    const totalProducts = await Product.countDocuments({ archived: { $ne: true } });
     const totalOrders = await Order.countDocuments();
     
     const salesData = await Order.aggregate([
@@ -147,8 +178,16 @@ exports.getDashboardStats = async (req, res) => {
       .limit(5);
 
     const categoryStats = await Product.aggregate([
+      { $match: { archived: { $ne: true } } },
       { $group: { _id: "$category", count: { $sum: 1 } } }
     ]);
+
+    const ordersByStatus = await Order.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]);
+    const lowStock = await Product.find({ archived: { $ne: true }, stock: { $lte: 5 } })
+      .select("name sku stock image")
+      .sort({ stock: 1 })
+      .limit(10)
+      .lean();
 
     res.json({
       stats: {
@@ -158,7 +197,9 @@ exports.getDashboardStats = async (req, res) => {
         totalRevenue: salesData[0]?.totalRevenue || 0
       },
       recentOrders,
-      categoryStats
+      categoryStats,
+      ordersByStatus: Object.fromEntries(ordersByStatus.map((s) => [s._id, s.count])),
+      lowStock
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

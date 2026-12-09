@@ -7,6 +7,7 @@ import RequireAuth from "./components/app/RequireAuth";
 import PageTitle from "./components/app/PageTitle";
 import PageLoader from "./components/app/PageLoader";
 import SiteProvider from "./site/SiteProvider";
+import RequireAdmin from "./admin/RequireAdmin";
 import { useSite } from "./site/context";
 
 // Everything but the home page loads on demand to keep the first download small.
@@ -22,6 +23,18 @@ const ResetPasswordPage = lazy(() => import("./pages/reset-password.page"));
 const WishlistPage = lazy(() => import("./pages/wishlist.page"));
 const OrderDetailPage = lazy(() => import("./pages/orderDetail.page"));
 const NotFoundPage = lazy(() => import("./pages/notFound.page"));
+
+// Admin panel: its own chunk, only downloaded by admins.
+const AdminLayout = lazy(() => import("./admin/AdminLayout"));
+const AdminDashboard = lazy(() => import("./admin/pages/Dashboard"));
+const AdminOrders = lazy(() => import("./admin/pages/Orders"));
+const AdminProducts = lazy(() => import("./admin/pages/Products"));
+const AdminProductForm = lazy(() => import("./admin/pages/ProductForm"));
+const AdminImport = lazy(() => import("./admin/pages/Import"));
+const AdminCategories = lazy(() => import("./admin/pages/Categories"));
+const AdminCoupons = lazy(() => import("./admin/pages/Coupons"));
+const AdminUsers = lazy(() => import("./admin/pages/Users"));
+const AdminSettings = lazy(() => import("./admin/pages/Settings"));
 import { Provider, useDispatch, useSelector } from "react-redux";
 import { store } from "./store";
 import { fetchCurrentUser, setLoading } from "./store/slices/authSlice";
@@ -55,6 +68,18 @@ function AppRoutes() {
           <Route path="/orders" element={guard(<ProfilePage />)} />
           <Route path="/order/:id" element={guard(<OrderDetailPage />)} />
           <Route path="/wishlist" element={guard(<WishlistPage />)} />
+          <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="products" element={<AdminProducts />} />
+            <Route path="products/new" element={<AdminProductForm />} />
+            <Route path="products/:id" element={<AdminProductForm />} />
+            <Route path="import" element={<AdminImport />} />
+            <Route path="categories" element={<AdminCategories />} />
+            <Route path="coupons" element={<AdminCoupons />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="settings" element={<AdminSettings />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

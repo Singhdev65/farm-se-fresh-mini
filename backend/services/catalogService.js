@@ -53,6 +53,17 @@ const productFields = {
   discount: z.coerce.number().min(0).max(100),
   isApproved: z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()),
   archived: z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()),
+  // Not in CSV; set from the admin panel.
+  flashSale: z
+    .object({
+      isActive: z.boolean(),
+      discountPrice: z.coerce.number().min(0).optional(),
+      startTime: z.coerce.date().optional(),
+      endTime: z.coerce.date().optional(),
+    })
+    .strict()
+    .refine((f) => !f.isActive || (f.discountPrice !== undefined && f.startTime && f.endTime), "needs a price, start and end when active")
+    .refine((f) => !f.startTime || !f.endTime || f.endTime > f.startTime, "must end after it starts"),
 };
 
 const DEFAULTS = { unit: "", image: "", images: [], brand: "", tags: [], description: "", stock: 0, discount: 0 };

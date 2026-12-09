@@ -107,9 +107,22 @@ cd backend
 npm run set-admin -- owner@example.com          # add --remove to take it away
 ```
 
-### Managing the catalog
+### Admin panel
 
-Admins manage products and categories through the API (an admin panel is coming next):
+Admins see **Store admin** in the account menu, which opens `/admin`:
+
+- **Dashboard:** revenue, order, product and customer counts, recent orders, low-stock products.
+- **Orders:** search and filter by status or payment, change status (cancelling puts stock back and refunds card payments), record cash-on-delivery payments.
+- **Products:** search, add, edit, upload images, set flash sales, archive and restore.
+- **Import / export:** check a CSV, review what would change and any bad lines, then import. Export the catalog or a template.
+- **Categories:** add, rename, reorder, hide or delete.
+- **Coupons:** create percentage or fixed coupons with minimum order, cap, expiry and usage limit; switch them on or off.
+- **Customers:** search accounts, block or unblock, give or remove admin access.
+- **Store settings:** read-only view of the store config file.
+
+### Managing the catalog through the API
+
+The admin panel uses these endpoints, which you can also call directly:
 
 | Endpoint | What it does |
 | --- | --- |
@@ -125,7 +138,9 @@ Admins manage products and categories through the API (an admin panel is coming 
 
 **CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
 
-Still to come for a full vendor template: the admin panel, GST invoices, and a transactional email provider.
+Other admin endpoints: `GET/POST /admin/coupons`, `PUT/DELETE /admin/coupons/:id` (a used coupon is switched off rather than deleted), `GET /admin/orders?status=&paymentStatus=&search=&page=&limit=`, `GET /admin/users?search=&role=&page=&limit=`, `GET /admin/dashboard`.
+
+Still to come for a full vendor template: GST invoices and a transactional email provider.
 
 ## Deploying
 
