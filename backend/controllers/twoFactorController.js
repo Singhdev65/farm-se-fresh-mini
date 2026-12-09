@@ -2,16 +2,9 @@ const speakeasy = require("speakeasy");
 const QRCode = require("qrcode");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { JWT_SECRET, JWT_REFRESH_SECRET, getUserFromToken } = require("../config/jwt");
 
-const JWT_SECRET = process.env.JWT_SECRET || "farmfresh_jwt_secret_2024";
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) return null;
-    return jwt.verify(header.split(" ")[1], JWT_SECRET);
-  } catch { return null; }
-};
 
 // Setup 2FA — generate secret + QR code
 exports.setup2FA = async (req, res) => {
@@ -103,7 +96,7 @@ exports.validateLogin2FA = async (req, res) => {
     if (!valid) return res.status(400).json({ message: "Invalid 2FA code" });
 
     const signAccessToken = (id) => jwt.sign({ id }, JWT_SECRET, { expiresIn: "15m" });
-    const signRefreshToken = (id) => jwt.sign({ id }, process.env.JWT_REFRESH_SECRET || "farmfresh_refresh_secret_2024", { expiresIn: "30d" });
+    const signRefreshToken = (id) => jwt.sign({ id }, JWT_REFRESH_SECRET, { expiresIn: "30d" });
 
     const accessToken = signAccessToken(user._id);
     const refreshToken = signRefreshToken(user._id);

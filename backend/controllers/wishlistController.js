@@ -1,13 +1,7 @@
 const Wishlist = require("../models/Wishlist");
 const jwt = require("jsonwebtoken");
+const { getUserFromToken } = require("../config/jwt");
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) return null;
-    return jwt.verify(header.split(" ")[1], process.env.JWT_SECRET || "farmfresh_jwt_secret_2024");
-  } catch { return null; }
-};
 
 exports.getWishlist = async (req, res) => {
   try {

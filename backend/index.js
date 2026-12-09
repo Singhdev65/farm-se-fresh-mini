@@ -15,6 +15,12 @@ if (!MONGO_URI) {
   console.error("❌ CRITICAL ERROR: MONGO_URI is not defined in environment variables.");
   process.exit(1);
 }
+for (const name of ["JWT_SECRET", "JWT_REFRESH_SECRET"]) {
+  if (!process.env[name]) {
+    console.error(`❌ CRITICAL ERROR: ${name} is not defined in environment variables.`);
+    process.exit(1);
+  }
+}
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, "uploads");

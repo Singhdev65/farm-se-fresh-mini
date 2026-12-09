@@ -17,7 +17,7 @@ const wishlistController = require("../controllers/wishlistController");
 const adminController = require("../controllers/adminController");
 
 // Middleware
-const { protect } = require("../middleware/authMiddleware");
+const { protect, requireSelf } = require("../middleware/authMiddleware");
 const { restrictTo } = require("../middleware/adminMiddleware");
 
 // Rate limiters
@@ -34,6 +34,8 @@ const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilt
   else cb(new Error("Only images allowed"), false);
 }});
 
+// Routes that call protect require a valid access token and a non-blocked user.
+
 // ─── AUTH ─────────────────────────────────────────────────────────────────────
 router.post("/auth/register", authController.register);
 router.post("/auth/verify-otp", authController.verifyRegisterOTP);
@@ -44,18 +46,18 @@ router.post("/auth/google", authController.googleLogin);
 router.post("/auth/forgot-password", otpLimiter, authController.forgotPassword);
 router.post("/auth/reset-password", authController.resetPassword);
 router.post("/auth/refresh-token", authController.refreshToken);
-router.get("/auth/me", authController.getMe);
-router.get("/auth/sessions", authController.getSessions);
-router.post("/auth/logout-all", authController.logoutAll);
-router.put("/auth/profile", upload.single("profilePicture"), authController.updateProfile);
-router.put("/auth/change-password", authController.changePassword);
-router.delete("/auth/deactivate", authController.deactivateAccount);
-router.delete("/auth/delete-account", authController.deleteAccount);
+router.get("/auth/me", protect, authController.getMe);
+router.get("/auth/sessions", protect, authController.getSessions);
+router.post("/auth/logout-all", protect, authController.logoutAll);
+router.put("/auth/profile", protect, upload.single("profilePicture"), authController.updateProfile);
+router.put("/auth/change-password", protect, authController.changePassword);
+router.delete("/auth/deactivate", protect, authController.deactivateAccount);
+router.delete("/auth/delete-account", protect, authController.deleteAccount);
 
 // ─── 2FA ──────────────────────────────────────────────────────────────────────
-router.post("/auth/2fa/setup", twoFactorController.setup2FA);
-router.post("/auth/2fa/verify", twoFactorController.verify2FA);
-router.post("/auth/2fa/disable", twoFactorController.disable2FA);
+router.post("/auth/2fa/setup", protect, twoFactorController.setup2FA);
+router.post("/auth/2fa/verify", protect, twoFactorController.verify2FA);
+router.post("/auth/2fa/disable", protect, twoFactorController.disable2FA);
 router.post("/auth/2fa/validate", twoFactorController.validateLogin2FA);
 
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
@@ -64,25 +66,31 @@ router.get("/products/:id", productController.getProductById);
 
 // ─── REVIEWS ──────────────────────────────────────────────────────────────────
 router.get("/products/:productId/reviews", reviewController.getReviews);
-router.post("/products/:productId/reviews", reviewController.addReview);
-router.delete("/products/:productId/reviews", reviewController.deleteReview);
+router.post("/products/:productId/reviews", protect, reviewController.addReview);
+router.delete("/products/:productId/reviews", protect, reviewController.deleteReview);
 
 // ─── CART ─────────────────────────────────────────────────────────────────────
-router.get("/cart/:userId", cartController.getCart);
-router.post("/cart/:userId", cartController.addToCart);
-router.put("/cart/:userId", cartController.updateCartItem);
-router.delete("/cart/:userId/:itemId", cartController.removeCartItem);
+// The cart always belongs to the logged-in user.
+router.get("/cart", protect, cartController.getCart);
+router.post("/cart", protect, cartController.addToCart);
+router.put("/cart", protect, cartController.updateCartItem);
+router.delete("/cart/:itemId", protect, cartController.removeCartItem);
+// Legacy routes with the user id in the URL: only the owner (or an admin) may use them.
+router.get("/cart/:userId", protect, requireSelf(), cartController.getCart);
+router.post("/cart/:userId", protect, requireSelf(), cartController.addToCart);
+router.put("/cart/:userId", protect, requireSelf(), cartController.updateCartItem);
+router.delete("/cart/:userId/:itemId", protect, requireSelf(), cartController.removeCartItem);
 
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
 router.post("/orders", orderController.placeOrder);
-router.get("/orders/my", orderController.getMyOrders);
-router.get("/orders/:id", orderController.getOrderById);
-router.put("/orders/:id/cancel", orderController.cancelOrder);
-router.put("/orders/:id/return", orderController.returnOrder);
-router.get("/orders/:id/invoice", orderController.getInvoice);
+router.get("/orders/my", protect, orderController.getMyOrders);
+router.get("/orders/:id", protect, orderController.getOrderById);
+router.put("/orders/:id/cancel", protect, orderController.cancelOrder);
+router.put("/orders/:id/return", protect, orderController.returnOrder);
+router.get("/orders/:id/invoice", protect, orderController.getInvoice);
 
 // ─── ACCOUNT UTILS ────────────────────────────────────────────────────────────
-router.get("/account/download-data", authController.downloadData);
+router.get("/account/download-data", protect, authController.downloadData);
 
 // ─── PAYMENTS (STRIPE) ────────────────────────────────────────────────────────
 router.post("/payment/create-intent", paymentController.createPaymentIntent);
@@ -90,16 +98,16 @@ router.post("/payment/order", paymentController.placeOrderAfterPayment);
 // Webhook needs raw body — handled in index.js
 
 // ─── ADDRESSES ────────────────────────────────────────────────────────────────
-router.get("/addresses", addressController.getAddresses);
-router.post("/addresses", addressController.addAddress);
-router.put("/addresses/:id", addressController.updateAddress);
-router.delete("/addresses/:id", addressController.deleteAddress);
-router.patch("/addresses/:id/default", addressController.setDefault);
+router.get("/addresses", protect, addressController.getAddresses);
+router.post("/addresses", protect, addressController.addAddress);
+router.put("/addresses/:id", protect, addressController.updateAddress);
+router.delete("/addresses/:id", protect, addressController.deleteAddress);
+router.patch("/addresses/:id/default", protect, addressController.setDefault);
 
 // ─── WISHLIST ─────────────────────────────────────────────────────────────────
-router.get("/wishlist", wishlistController.getWishlist);
-router.post("/wishlist", wishlistController.addToWishlist);
-router.delete("/wishlist/:productId", wishlistController.removeFromWishlist);
+router.get("/wishlist", protect, wishlistController.getWishlist);
+router.post("/wishlist", protect, wishlistController.addToWishlist);
+router.delete("/wishlist/:productId", protect, wishlistController.removeFromWishlist);
 
 // ─── PROMOTIONS ──────────────────────────────────────────────────────────────
 const promoController = require("../controllers/promoController");
