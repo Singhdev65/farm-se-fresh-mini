@@ -153,6 +153,8 @@ function CheckoutContent() {
     shippingSpeed: speed,
     giftOptions: { isGift: gift.isGift },
     couponCode: appliedCoupon || undefined,
+    // Decides CGST + SGST vs IGST when the store splits GST by state.
+    shippingState: site.tax.enabled ? (useManual ? manualAddress.state : selectedAddress?.state) || undefined : undefined,
   });
   useEffect(() => {
     if (cartItems.length === 0) return;
@@ -499,7 +501,13 @@ function CheckoutContent() {
                   </div>
                   {shown.giftWrapCost > 0 && <div className="flex justify-between text-purple-600"><span>Gift Wrap</span><span>{price(shown.giftWrapCost)}</span></div>}
                   {shown.discount > 0 && <div className="flex justify-between text-green-600 font-bold"><span>Discount</span><span>-{price(shown.discount)}</span></div>}
+                  {site.tax.enabled && site.tax.mode === "exclusive" && (quote?.tax?.breakdown?.length
+                    ? quote.tax.breakdown.map((b) => <div key={b.name} className="flex justify-between text-gray-500"><span>{b.name}</span><span>{price(b.amount)}</span></div>)
+                    : !quote && <div className="flex justify-between text-gray-400"><span>{site.tax.label}</span><span>Calculating…</span></div>)}
                   <div className="flex justify-between text-lg font-black text-gray-900 pt-4 border-t border-gray-100"><span>Total</span><span>{price(total)}</span></div>
+                  {site.tax.enabled && site.tax.mode === "inclusive" && quote?.tax?.total > 0 && (
+                    <p className="text-xs text-gray-400 text-right">Includes {quote.tax.breakdown.map((b) => `${b.name} ${price(b.amount)}`).join(" + ")}</p>
+                  )}
                 </div>
 
                 {site.copy.checkoutNote && <div className="mt-6 p-4 bg-primary-50 rounded-2xl border border-primary-100">

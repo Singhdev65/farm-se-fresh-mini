@@ -153,6 +153,7 @@ exports.adminGetProduct = async (req, res) => {
 exports.createProduct = async (req, res) => {
   try {
     const fields = catalog.validateProduct(req.body);
+    if (fields.taxRate === null) delete fields.taxRate;
     const category = await catalog.resolveCategory(fields.category);
     const product = await Product.create({ ...fields, category: category.name });
     res.status(201).json(product);
@@ -169,8 +170,15 @@ exports.updateProduct = async (req, res) => {
     // An empty sku must be removed, not stored as "", or it would clash with other empty skus.
     const clearSku = "sku" in req.body && !fields.sku;
     if (clearSku) delete fields.sku;
+    const unset = {};
+    if (clearSku) unset.sku = 1;
+    // null tax rate = go back to the store default.
+    if (fields.taxRate === null) {
+      delete fields.taxRate;
+      unset.taxRate = 1;
+    }
     const update = { $set: fields };
-    if (clearSku) update.$unset = { sku: 1 };
+    if (Object.keys(unset).length) update.$unset = unset;
     const product = await Product.findByIdAndUpdate(req.params.id, update, { returnDocument: "after", runValidators: true })
       .select("-reviews");
     if (!product) return res.status(404).json({ message: "Product not found" });

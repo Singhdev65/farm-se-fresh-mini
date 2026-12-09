@@ -182,7 +182,14 @@ export default function OrderDetailPage() {
                   <div className="flex justify-between text-gray-500"><span>Shipping ({site.shipping.speeds.find((s) => s.id === order.shippingSpeed)?.label || order.shippingSpeed || "standard"})</span><span className="font-bold">{order.shippingCost ? price(order.shippingCost) : "FREE"}</span></div>
                   {order.giftWrapCost > 0 && <div className="flex justify-between text-purple-600"><span>Gift Wrap ✨</span><span className="font-bold">{price(order.giftWrapCost)}</span></div>}
                   {order.discount > 0 && <div className="flex justify-between text-green-600"><span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span><span className="font-bold">-{price(order.discount)}</span></div>}
+                  {order.tax?.mode === "exclusive" && order.tax.breakdown?.map((b) => (
+                    <div key={b.name} className="flex justify-between text-gray-500"><span>{b.name}</span><span className="font-bold">{price(b.amount)}</span></div>
+                  ))}
                   <div className="flex justify-between text-2xl font-display font-black text-primary-700 pt-4 border-t border-gray-100"><span>Total</span><span>{price(order.totalPrice)}</span></div>
+                  {order.tax?.mode === "inclusive" && order.tax.total > 0 && (
+                    <p className="text-xs text-gray-400 text-right">Includes {order.tax.breakdown.map((b) => `${b.name} ${price(b.amount)}`).join(" + ")}</p>
+                  )}
+                  {order.invoiceNumber && <p className="text-xs text-gray-400 text-right">Invoice {order.invoiceNumber}</p>}
                 </div>
               </div>
             </div>

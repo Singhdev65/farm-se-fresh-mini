@@ -32,6 +32,10 @@ const productSchema = new mongoose.Schema(
     // Archived products are hidden from the shop and cannot be ordered, but
     // stay in the database so old orders still link to them.
     archived: { type: Boolean, default: false },
+    // Tax rate in percent; unset uses the store's default rate.
+    taxRate: { type: Number, min: 0, max: 100 },
+    // HSN/SAC code printed on GST invoices.
+    hsnCode: { type: String, default: "" },
     reviews: [reviewSchema],
     rating: { type: Number, default: 0 },
     numReviews: { type: Number, default: 0 },

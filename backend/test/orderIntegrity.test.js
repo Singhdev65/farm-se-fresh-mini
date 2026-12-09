@@ -8,6 +8,7 @@ const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const Order = require("../models/Order");
+const Counter = require("../models/Counter");
 const stripeClient = require("../services/stripeClient");
 const { quoteOrder, normalizeItems, computeCouponDiscount } = require("../services/pricingService");
 
@@ -46,6 +47,8 @@ beforeEach(() => {
   Coupon.findOneAndUpdate = async () => ({});
   Coupon.updateOne = async () => ({});
   Order.exists = async () => null;
+  let invoiceSeq = 0;
+  Counter.next = async () => ++invoiceSeq;
   Order.create = async (doc) => {
     created.push(doc);
     return { _id: id(), ...doc };

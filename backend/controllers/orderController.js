@@ -2,13 +2,7 @@ const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const orderService = require("../services/orderService");
 const { getStore } = require("../config/store");
-
-const escapeHtml = (v) =>
-  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-// Format in the currency the order was placed in (orders from before store config are INR).
-const moneyFormatter = (order) =>
-  new Intl.NumberFormat(getStore().currency.locale, { style: "currency", currency: order.currency || "INR" });
+const { renderInvoice } = require("../services/invoiceService");
 
 // Send a safe error. Known client errors keep their message; everything else is logged and hidden.
 const sendError = (res, err, fallback = "Something went wrong. Please try again.") => {
@@ -104,98 +98,7 @@ exports.getInvoice = async (req, res) => {
   try {
     const order = await loadOwnOrder(req, res);
     if (!order) return;
-    const a = order.shippingAddress || {};
-    const e = escapeHtml;
-    // Older orders have no stored breakdown; derive it from the items.
-    const itemsTotal = order.items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const subtotal = order.subtotal ?? itemsTotal;
-    const store = getStore();
-    const fmt = moneyFormatter(order);
-    const money = (n) => e(fmt.format(Number(n) || 0));
-    const brand = store.theme.primary[700];
-
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Invoice - ${e(order.orderId || order._id)}</title>
-        <style>
-          body { font-family: 'Inter', sans-serif; padding: 40px; color: #333; }
-          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #eee; padding-bottom: 20px; }
-          .logo { font-size: 24px; font-weight: bold; color: ${brand}; }
-          .invoice-details { text-align: right; }
-          .section { margin-top: 40px; display: flex; justify-content: space-between; }
-          .address-box { width: 45%; }
-          .address-box h3 { border-bottom: 1px solid #eee; padding-bottom: 10px; font-size: 14px; text-transform: uppercase; color: #999; }
-          table { width: 100%; border-collapse: collapse; margin-top: 40px; }
-          th { background: #f9f9f9; text-align: left; padding: 12px; border-bottom: 2px solid #eee; font-size: 12px; text-transform: uppercase; }
-          td { padding: 12px; border-bottom: 1px solid #eee; font-size: 14px; }
-          .totals { margin-top: 40px; text-align: right; width: 300px; margin-left: auto; }
-          .totals div { display: flex; justify-content: space-between; padding: 8px 0; }
-          .grand-total { font-weight: bold; font-size: 20px; color: ${brand}; border-top: 2px solid #eee; margin-top: 10px; padding-top: 10px !important; }
-          .footer { margin-top: 80px; font-size: 12px; color: #999; text-align: center; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="logo">${e(store.logoEmoji)} ${e(store.name.toUpperCase())}</div>
-          <div class="invoice-details">
-            <h2 style="margin:0">INVOICE</h2>
-            <p style="margin:5px 0">ID: ${e(order.orderId || order._id)}</p>
-            <p style="margin:0">${new Date(order.createdAt).toLocaleDateString()}</p>
-          </div>
-        </div>
-
-        <div class="section">
-          <div class="address-box">
-            <h3>Sold By</h3>
-            <p><strong>${e(store.legal.name)}</strong><br/>${e(store.legal.address)}</p>
-          </div>
-          <div class="address-box">
-            <h3>Ship To</h3>
-            <p><strong>${e(a.name)}</strong><br/>
-            ${e(a.street)}<br/>
-            ${e(a.city)}, ${e(a.state)} - ${e(a.pincode)}<br/>
-            Phone: ${e(a.phone)}</p>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Item Description</th>
-              <th>Qty</th>
-              <th>Unit Price</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${order.items.map(i => `
-              <tr>
-                <td>${e(i.name)}</td>
-                <td>${e(i.quantity)}</td>
-                <td>${money(i.price)}</td>
-                <td>${money(i.quantity * i.price)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <div class="totals">
-          <div><span>Subtotal</span><span>${money(subtotal)}</span></div>
-          <div><span>Shipping</span><span>${money(order.shippingCost)}</span></div>
-          ${order.giftWrapCost ? `<div><span>Gift Wrap</span><span>${money(order.giftWrapCost)}</span></div>` : ""}
-          ${order.discount ? `<div><span>Discount${order.couponCode ? ` (${e(order.couponCode)})` : ""}</span><span>-${money(order.discount)}</span></div>` : ""}
-          <div class="grand-total"><span>Grand Total</span><span>${money(order.totalPrice)}</span></div>
-        </div>
-
-        <div class="footer">
-          <p>Thank you for choosing ${e(store.name)}. This is a computer-generated invoice and does not require a signature.</p>
-        </div>
-        <script>window.print();</script>
-      </body>
-      </html>
-    `;
+    const html = renderInvoice(order, getStore());
     res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
     res.set("Cache-Control", "private, no-store");
     res.type("html").send(html);

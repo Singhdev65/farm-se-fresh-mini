@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
+const Counter = require("../models/Counter");
 const { quoteOrder, toMinorUnits, PricingError } = require("./pricingService");
 const { getStripe } = require("./stripeClient");
 const { getStore } = require("../config/store");
@@ -127,7 +128,8 @@ const placeOrder = async ({ user, body }) => {
   if (!getStore().checkout.paymentMethods.includes(paymentMethod)) throw new PricingError("Invalid payment method");
 
   const shippingAddress = sanitizeAddress(body.shippingAddress);
-  const quote = await quoteOrder({ ...body, user });
+  // Tax depends on where the order ships, so price with the checked address.
+  const quote = await quoteOrder({ ...body, shippingState: shippingAddress.state, user });
 
   const isCard = paymentMethod === "card";
   if (isCard) {
@@ -148,7 +150,10 @@ const placeOrder = async ({ user, body }) => {
     }
 
     try {
+      // Taken last, just before saving, so a failed order rarely leaves a gap.
+      const invoiceNumber = `${getStore().invoice.prefix}${String(await Counter.next("invoice")).padStart(6, "0")}`;
       return await Order.create({
+        invoiceNumber,
         user: user._id,
         orderId: generateOrderId(),
         items: quote.items,
@@ -161,6 +166,7 @@ const placeOrder = async ({ user, body }) => {
         couponCode: quote.couponCode,
         totalPrice: quote.totalPrice,
         currency: quote.currency,
+        tax: quote.tax || undefined,
         shippingSpeed: quote.shippingSpeed,
         deliverySlot: getStore().features.deliverySlots ? sanitizeSlot(body.deliverySlot) : undefined,
         giftOptions: getStore().features.giftWrap ? sanitizeGift(body.giftOptions) : undefined,

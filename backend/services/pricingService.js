@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const { getStore, formatMoney, currencyDigits } = require("../config/store");
+const { computeTax } = require("./taxService");
 
 // Shipping rates, the free-shipping rule and fees come from the store config.
 const shippingSpeed = (id, store = getStore()) => store.shipping.speeds.find((s) => s.id === id);
@@ -80,14 +81,14 @@ const computeCouponDiscount = (coupon, subtotal, now = new Date()) => {
  * Price an order from the database.
  * @returns {{ items, subtotal, shippingCost, giftWrapCost, discount, couponCode, totalPrice, shippingSpeed }}
  */
-const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCode, user }) => {
+const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCode, user, shippingState, shippingAddress }) => {
   const store = getStore();
   const lines = normalizeItems(items);
   const speed = speedId === undefined ? store.shipping.speeds[0] : shippingSpeed(String(speedId), store);
   if (!speed) throw new PricingError("Invalid shipping speed");
 
   const products = await Product.find({ _id: { $in: lines.map((l) => l.product) } })
-    .select("name price stock flashSale isApproved archived")
+    .select("name price stock flashSale isApproved archived taxRate hsnCode")
     .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
@@ -96,7 +97,7 @@ const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCo
     const p = byId.get(product);
     if (!p || p.isApproved === false || p.archived === true) throw new PricingError("A product in your cart is no longer available");
     if (p.stock < quantity) throw new PricingError(`Insufficient stock for ${p.name}`, 409);
-    return { product: p._id, name: p.name, price: round2(unitPrice(p, now)), quantity };
+    return { product: p._id, name: p.name, price: round2(unitPrice(p, now)), quantity, taxRate: p.taxRate, hsnCode: p.hsnCode };
   });
 
   const subtotal = round2(pricedItems.reduce((s, i) => s + i.price * i.quantity, 0));
@@ -116,9 +117,24 @@ const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCo
     appliedCode = coupon.code;
   }
 
-  const totalPrice = round2(subtotal + shippingCost + giftWrapCost - discount);
-  return {
+  const state = typeof shippingState === "string" ? shippingState : shippingAddress?.state;
+  const taxed = computeTax({
     items: pricedItems,
+    subtotal,
+    shippingCost,
+    giftWrapCost,
+    discount,
+    shippingState: typeof state === "string" ? state.slice(0, 60) : undefined,
+    store,
+  });
+  const itemsOut = pricedItems.map(({ taxRate, hsnCode, ...item }, i) =>
+    taxed.tax ? { ...item, hsnCode: hsnCode || undefined, ...taxed.items[i] } : item
+  );
+
+  const totalPrice = round2(subtotal + shippingCost + giftWrapCost - discount + taxed.extra);
+  return {
+    items: itemsOut,
+    tax: taxed.tax,
     subtotal,
     shippingCost,
     giftWrapCost,

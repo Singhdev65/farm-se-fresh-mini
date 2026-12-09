@@ -58,6 +58,29 @@ const DEFAULTS = {
     // Smallest order total accepted for card payments, in the store currency.
     cardMinimum: 50,
   },
+  // Sales tax / GST. Off by default, so prices and totals stay as they are.
+  tax: {
+    enabled: false,
+    label: "GST",
+    // "inclusive": catalog prices already include tax (usual in India); the
+    // invoice shows the tax inside them. "exclusive": tax is added at checkout.
+    mode: "inclusive",
+    // Rate in percent for products that don't set their own.
+    defaultRate: 0,
+    // Rate for shipping and gift wrap. null = use defaultRate.
+    shippingRate: null,
+    // Seller's tax number, shown on invoices (GSTIN in India).
+    registrationLabel: "GSTIN",
+    registrationNumber: "",
+    // India: same-state orders split into CGST + SGST, other states pay IGST.
+    // Leave splitByState off for a single tax line.
+    splitByState: false,
+    sellerState: "",
+  },
+  invoice: {
+    // Invoice numbers are sequential: prefix + 6 digits (INV-000001).
+    prefix: "INV-",
+  },
   features: {
     giftWrap: true,
     deliverySlots: true,
@@ -144,6 +167,18 @@ const schema = z.object({
     paymentMethods: z.array(z.enum(PAYMENT_METHODS)).min(1),
     cardMinimum: money,
   }),
+  tax: z.object({
+    enabled: z.boolean(),
+    label: z.string().min(1).max(20),
+    mode: z.enum(["inclusive", "exclusive"]),
+    defaultRate: z.number().min(0).max(100),
+    shippingRate: z.number().min(0).max(100).nullable(),
+    registrationLabel: z.string().max(20),
+    registrationNumber: z.string().max(30),
+    splitByState: z.boolean(),
+    sellerState: z.string().max(60),
+  }),
+  invoice: z.object({ prefix: z.string().regex(/^[A-Za-z0-9/_-]{0,10}$/, "up to 10 letters, numbers, / - or _") }),
   features: z.object({
     giftWrap: z.boolean(),
     deliverySlots: z.boolean(),
@@ -196,6 +231,9 @@ const loadStoreConfig = (env = process.env) => {
   const config = parsed.data;
   const ids = config.shipping.speeds.map((s) => s.id);
   const errors = [];
+  if (config.tax.enabled && config.tax.splitByState && !config.tax.sellerState) {
+    errors.push("Store config tax.sellerState: required when tax.splitByState is on");
+  }
   if (new Set(ids).size !== ids.length) errors.push("Store config shipping.speeds: ids must be unique");
   for (const id of config.shipping.freeShippingSpeeds) {
     if (!ids.includes(id)) errors.push(`Store config shipping.freeShippingSpeeds: unknown speed "${id}"`);
@@ -247,6 +285,14 @@ const publicStore = (store = current) => ({
     cardMinimum: store.checkout.cardMinimum,
   },
   features: store.features,
+  tax: {
+    enabled: store.tax.enabled,
+    label: store.tax.label,
+    mode: store.tax.mode,
+    defaultRate: store.tax.defaultRate,
+    registrationLabel: store.tax.registrationLabel,
+    registrationNumber: store.tax.registrationNumber,
+  },
   copy: store.copy,
   heroImages: store.heroImages,
   featuredCategories: store.featuredCategories,
