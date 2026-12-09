@@ -1,13 +1,12 @@
+const Order = require("../models/Order");
 const Product = require("../models/Product");
+const { getUserFromToken } = require("../config/jwt");
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header) return null;
-    const token = header.split(" ")[1];
-    return jwt.verify(token, process.env.JWT_SECRET || "farmfresh_jwt_secret_2024");
-  } catch (e) { return null; }
-};
+
+// Only the customer who placed an order (or an admin) may view or act on it.
+// Runs after protect, so req.user is set.
+const canAccessOrder = (req, order) =>
+  req.user.role === "admin" || (order.user && order.user.toString() === req.user._id.toString());
 
 const generateOrderId = () => {
   const p1 = Math.floor(Math.random() * 900) + 100;
@@ -121,7 +120,7 @@ exports.getMyOrders = async (req, res) => {
 exports.getOrderById = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id).populate("items.product");
-    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!order || !canAccessOrder(req, order)) return res.status(404).json({ message: "Order not found" });
     res.json(order);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -131,7 +130,7 @@ exports.getOrderById = async (req, res) => {
 exports.getInvoice = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id).populate("items.product");
-    if (!order) return res.status(404).send("Order not found");
+    if (!order || !canAccessOrder(req, order)) return res.status(404).send("Order not found");
 
     const html = `
       <!DOCTYPE html>
@@ -223,7 +222,7 @@ exports.getInvoice = async (req, res) => {
 exports.returnOrder = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ message: "Order not found" });
+    if (!order || !canAccessOrder(req, order)) return res.status(404).json({ message: "Order not found" });
 
     if (order.status !== "delivered") {
       return res.status(400).json({ message: "Only delivered orders can be returned" });

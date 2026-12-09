@@ -7,8 +7,8 @@ import {
   CheckCircle, Truck, Clock as ClockIcon, HelpCircle, FileText, XCircle, RefreshCw, Gift
 } from "lucide-react";
 import toast from "react-hot-toast";
+import api from "../api/axios";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 
 export default function OrderDetailPage() {
@@ -42,9 +42,20 @@ export default function OrderDetailPage() {
     setCancelling(false);
   };
 
-  const handleDownloadInvoice = () => {
-    // Navigate to a printable invoice route or open a new window
-    window.open(`${API_BASE}/orders/${id}/invoice`, "_blank");
+  const handleDownloadInvoice = async () => {
+    // The invoice route needs the auth header, so fetch it through the API
+    // client and open the HTML from a blob instead of linking to it directly.
+    const invoiceWindow = window.open("", "_blank");
+    try {
+      const res = await api.get(`/orders/${id}/invoice`, { responseType: "text" });
+      const url = URL.createObjectURL(new Blob([res.data], { type: "text/html" }));
+      if (invoiceWindow) invoiceWindow.location.href = url;
+      else window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      invoiceWindow?.close();
+      toast.error("Could not load the invoice");
+    }
   };
 
   if (loading) return <div className="p-20 text-center animate-pulse text-gray-400">Loading harvest details...</div>;

@@ -2,15 +2,8 @@ const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY || "sk_test_place
 const Order = require("../models/Order");
 const emailService = require("../services/emailService");
 const jwt = require("../controllers/authController");
+const { getUserFromToken } = require("../config/jwt");
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) return null;
-    const jwtLib = require("jsonwebtoken");
-    return jwtLib.verify(header.split(" ")[1], process.env.JWT_SECRET || "farmfresh_jwt_secret_2024");
-  } catch { return null; }
-};
 
 // Create Payment Intent
 exports.createPaymentIntent = async (req, res) => {
