@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import ProductCard from "../components/product";
 import { SlidersHorizontal, Search, ChevronDown, X, Grid3X3, Grid2X2 } from "lucide-react";
+import { usePrice } from "../site/context";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const CATEGORIES = ["Vegetables", "Fruits", "Milk", "Grains & Pulses", "Nuts & Seeds", "Herbs & Spices", "Honey & Jams"];
 const SORT_OPTIONS = [
   { label: "Default", value: "" },
   { label: "Price: Low to High", value: "price_asc" },
@@ -13,6 +13,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function ProductsPage() {
+  const price = usePrice();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -22,7 +23,8 @@ export default function ProductsPage() {
   const activeCategory = searchParams.get("category") || "";
   const searchQuery = searchParams.get("search") || "";
   const sortBy = searchParams.get("sort") || "";
-  const [priceRange, setPriceRange] = useState([0, 1000]);
+  // null upper bound = no price filter. The slider tops out at the dearest product.
+  const [priceRange, setPriceRange] = useState([0, null]);
   const [search, setSearch] = useState(searchQuery);
 
   useEffect(() => {
@@ -49,13 +51,17 @@ export default function ProductsPage() {
   const clearFilters = () => {
     setSearchParams({});
     setSearch("");
-    setPriceRange([0, 1000]);
+    setPriceRange([0, null]);
   };
 
+  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
+  const maxPrice = Math.max(0, ...products.map((p) => Math.ceil(p.price || 0)));
+  const priceCap = priceRange[1] ?? maxPrice;
+
   let filtered = products
-    .filter((p) => !activeCategory || p.category === activeCategory)
+    .filter((p) => !activeCategory || p.category?.toLowerCase() === activeCategory.toLowerCase())
     .filter((p) => !searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    .filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1]);
+    .filter((p) => p.price >= priceRange[0] && (priceRange[1] === null || p.price <= priceRange[1]));
 
   if (sortBy === "price_asc") filtered = [...filtered].sort((a, b) => a.price - b.price);
   else if (sortBy === "price_desc") filtered = [...filtered].sort((a, b) => b.price - a.price);
@@ -96,11 +102,11 @@ export default function ProductsPage() {
                   >
                     All Products
                   </button>
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <button
                       key={cat}
                       onClick={() => setParam("category", cat)}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex items-center justify-between ${activeCategory === cat ? "bg-primary-50 text-primary-700 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex items-center justify-between ${activeCategory.toLowerCase() === cat.toLowerCase() ? "bg-primary-50 text-primary-700 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
                     >
                       {cat}
                       <span className="text-xs text-gray-400">{products.filter((p) => p.category === cat).length}</span>
@@ -113,16 +119,16 @@ export default function ProductsPage() {
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Price Range</h3>
                 <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
-                  <span>₹{priceRange[0]}</span>
+                  <span>{price(priceRange[0])}</span>
                   <span>—</span>
-                  <span>₹{priceRange[1]}</span>
+                  <span>{price(priceCap)}</span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={1000}
-                  value={priceRange[1]}
-                  onChange={(e) => setPriceRange([0, +e.target.value])}
+                  max={maxPrice}
+                  value={priceCap}
+                  onChange={(e) => setPriceRange([0, +e.target.value >= maxPrice ? null : +e.target.value])}
                   className="w-full accent-primary-700"
                 />
               </div>
@@ -208,7 +214,7 @@ export default function ProductsPage() {
               </div>
             ) : filtered.length === 0 ? (
               <div className="text-center py-24">
-                <div className="text-6xl mb-4">🌿</div>
+                <Search className="h-14 w-14 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-xl font-display font-bold text-gray-700 mb-2">No products found</h3>
                 <p className="text-gray-400 text-sm mb-6">Try adjusting your filters or search query.</p>
                 <button onClick={clearFilters} className="px-6 py-3 bg-primary-700 text-white rounded-full text-sm font-medium hover:bg-primary-600 transition-colors">

@@ -1,3 +1,4 @@
+const { getStore } = require("../config/store");
 const speakeasy = require("speakeasy");
 const QRCode = require("qrcode");
 const jwt = require("jsonwebtoken");
@@ -46,7 +47,7 @@ exports.setup2FA = async (req, res) => {
     if (!user) return res.status(401).json({ message: "Unauthorized" });
     if (user.twoFactorEnabled) return res.status(400).json({ message: "2FA is already enabled. Disable it first." });
 
-    const secret = speakeasy.generateSecret({ name: `FarmFresh (${user.email})`, length: 20 });
+    const secret = speakeasy.generateSecret({ name: `${getStore().shortName} (${user.email})`, length: 20 });
     user.twoFactorSecret = secret.base32;
     user.lastTotpStep = undefined;
     await user.save();

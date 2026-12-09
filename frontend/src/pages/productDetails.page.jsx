@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import ProductCard from "../components/product";
 import { Star, Plus, Minus, ShoppingCart, ArrowLeft, Truck, ShieldCheck, Leaf, ChevronRight, Heart, MessageSquare, Send, Clock, BadgeCheck, Image as ImageIcon, Video, StarHalf } from "lucide-react";
 import toast from "react-hot-toast";
+import { usePrice, useSite } from "../site/context";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -34,11 +35,15 @@ const CountdownTimer = ({ endTime }) => {
 };
 
 export default function ProductDetail() {
+  const price = usePrice();
+  const site = useSite();
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   
   const { user } = useSelector((state) => state.auth);
+  const premium = site.features.premiumMembership && user?.isPremium;
+  const defaultSpeed = site.shipping.speeds[0];
   const { currentProduct: product, relatedProducts: related, loading, submittingReview } = useSelector((state) => state.product);
   const { items: cartItems } = useSelector((state) => state.cart);
   const { items: wishlist } = useSelector((state) => state.wishlist);
@@ -109,7 +114,7 @@ export default function ProductDetail() {
   if (!product) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-24 text-center">
-        <div className="text-6xl mb-4">🌿</div>
+        <div className="text-6xl mb-4">🔍</div>
         <h2 className="text-2xl font-display font-bold text-gray-700 mb-4">Product Not Found</h2>
         <Link to="/products" className="px-6 py-3 bg-primary-700 text-white rounded-full text-sm font-medium">Browse Products</Link>
       </div>
@@ -183,30 +188,30 @@ export default function ProductDetail() {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest mb-1">Deal Price</p>
-                  <p className="text-2xl font-black text-orange-900">₹{displayPrice}</p>
+                  <p className="text-2xl font-black text-orange-900">{price(displayPrice)}</p>
                 </div>
               </div>
             )}
 
             <div className="flex items-baseline gap-2 mb-8">
-              <span className={`text-5xl font-display font-bold ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>₹{displayPrice}</span>
+              <span className={`text-5xl font-display font-bold ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>{price(displayPrice)}</span>
               <span className="text-gray-400 text-xl font-medium">/{product.unit}</span>
-              {isFlashSale && <span className="text-lg text-gray-400 line-through ml-2">₹{product.price}</span>}
+              {isFlashSale && <span className="text-lg text-gray-400 line-through ml-2">{price(product.price)}</span>}
               {!isFlashSale && product.discount > 0 && (
-                <span className="text-lg text-gray-400 line-through ml-2">₹{(product.price / (1 - product.discount/100)).toFixed(0)}</span>
+                <span className="text-lg text-gray-400 line-through ml-2">{price((product.price / (1 - product.discount/100)))}</span>
               )}
             </div>
 
             <p className="text-gray-600 leading-relaxed mb-8 text-lg">
-              {product.description || `Pure, fresh, and hand-picked ${product.name.toLowerCase()} sourced directly from organic farms. Experience the true taste of nature with no added chemicals.`}
+              {product.description}
             </p>
 
             <div className="grid grid-cols-3 gap-4 mb-8">
               {[
-                { icon: Truck, label: user?.isPremium ? "Free Prime Shipping" : "Standard Delivery", sub: user?.isPremium ? "Next Day" : "3-5 Days", color: user?.isPremium ? "text-amber-600" : "text-primary-700" },
-                { icon: Leaf, label: "100% Organic", sub: "Farm Fresh", color: "text-primary-700" },
+                { icon: Truck, label: premium ? "Free Premium Shipping" : defaultSpeed?.label || "Delivery", sub: defaultSpeed?.days || "", color: premium ? "text-amber-600" : "text-primary-700" },
+                site.copy.perk2Title && { icon: Leaf, label: site.copy.perk2Title, sub: site.copy.perk2Text || "", color: "text-primary-700" },
                 { icon: ShieldCheck, label: "Verified Review", sub: "Real Buyers", color: "text-primary-700" },
-              ].map(({ icon: Icon, label, sub, color }) => (
+              ].filter(Boolean).map(({ icon: Icon, label, sub, color }) => (
                 <div key={label} className="p-4 bg-gray-50 rounded-2xl border border-gray-100 text-center">
                   <Icon className={`h-6 w-6 ${color} mx-auto mb-2`} />
                   <p className="text-[11px] font-bold text-gray-800 leading-tight">{label}</p>
@@ -232,7 +237,7 @@ export default function ProductDetail() {
                   </button>
                 </>
               ) : (
-                <button onClick={() => { dispatch(addToCart({...product, price: displayPrice})); toast.success("Added to Harvest Basket!"); }} disabled={product.stock <= 0}
+                <button onClick={() => { dispatch(addToCart({...product, price: displayPrice})); toast.success("Added to cart"); }} disabled={product.stock <= 0}
                   className={`flex-1 py-5 ${isFlashSale ? "bg-orange-600 hover:bg-orange-700" : "bg-primary-700 hover:bg-primary-600"} disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold text-xl rounded-2xl transition-all shadow-xl flex items-center justify-center gap-4`}>
                   <ShoppingCart className="h-6 w-6" /> {product.stock > 0 ? "Add to Cart" : "Out of Stock"}
                 </button>
@@ -270,8 +275,8 @@ export default function ProductDetail() {
 
             {/* Write a Review */}
             <div className="bg-primary-900 rounded-3xl p-8 text-white shadow-xl shadow-primary-200">
-              <h3 className="text-xl font-bold mb-1">Harvest Feedback</h3>
-              <p className="text-primary-200 text-xs mb-6">Share photos and thoughts of your produce</p>
+              <h3 className="text-xl font-bold mb-1">Customer Feedback</h3>
+              <p className="text-primary-200 text-xs mb-6">Share photos and your thoughts on this product</p>
               <form onSubmit={submitReview} className="space-y-4">
                 <div>
                   <label className="block text-[9px] font-bold uppercase tracking-widest text-primary-300 mb-2">Stars</label>
@@ -328,11 +333,11 @@ export default function ProductDetail() {
                         </div>
                         <div>
                           <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-                            {rev.user?.name || "Anonymous Harvester"}
+                            {rev.user?.name || "Anonymous"}
                             {rev.isVerifiedPurchase && <BadgeCheck className="h-4 w-4 text-blue-500 fill-blue-50" />}
                           </p>
                           <div className="flex items-center gap-2">
-                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{new Date(rev.createdAt).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}</p>
+                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{new Date(rev.createdAt).toLocaleDateString(site.currency.locale, { month: "short", day: "numeric", year: "numeric" })}</p>
                              {rev.isVerifiedPurchase && <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter">Verified Purchase</span>}
                           </div>
                         </div>
@@ -364,7 +369,7 @@ export default function ProductDetail() {
         {related.length > 0 && (
           <section className="border-t border-gray-100 pt-16">
             <div className="flex items-center justify-between mb-8">
-              <h2 className="text-3xl font-display font-bold text-gray-900">Similar Harvests</h2>
+              <h2 className="text-3xl font-display font-bold text-gray-900">Similar Products</h2>
               <Link to="/products" className="text-primary-700 font-bold text-sm hover:underline flex items-center gap-1">View Full Orchard <ChevronRight className="h-4 w-4" /></Link>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">

@@ -1,11 +1,14 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const orderService = require("../services/orderService");
+const { getStore } = require("../config/store");
 
 const escapeHtml = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const money = (n) => (Number(n) || 0).toFixed(2);
+// Format in the currency the order was placed in (orders from before store config are INR).
+const moneyFormatter = (order) =>
+  new Intl.NumberFormat(getStore().currency.locale, { style: "currency", currency: order.currency || "INR" });
 
 // Send a safe error. Known client errors keep their message; everything else is logged and hidden.
 const sendError = (res, err, fallback = "Something went wrong. Please try again.") => {
@@ -106,6 +109,10 @@ exports.getInvoice = async (req, res) => {
     // Older orders have no stored breakdown; derive it from the items.
     const itemsTotal = order.items.reduce((s, i) => s + i.price * i.quantity, 0);
     const subtotal = order.subtotal ?? itemsTotal;
+    const store = getStore();
+    const fmt = moneyFormatter(order);
+    const money = (n) => e(fmt.format(Number(n) || 0));
+    const brand = store.theme.primary[700];
 
     const html = `
       <!DOCTYPE html>
@@ -115,7 +122,7 @@ exports.getInvoice = async (req, res) => {
         <style>
           body { font-family: 'Inter', sans-serif; padding: 40px; color: #333; }
           .header { display: flex; justify-content: space-between; border-bottom: 2px solid #eee; padding-bottom: 20px; }
-          .logo { font-size: 24px; font-weight: bold; color: #15803d; }
+          .logo { font-size: 24px; font-weight: bold; color: ${brand}; }
           .invoice-details { text-align: right; }
           .section { margin-top: 40px; display: flex; justify-content: space-between; }
           .address-box { width: 45%; }
@@ -125,13 +132,13 @@ exports.getInvoice = async (req, res) => {
           td { padding: 12px; border-bottom: 1px solid #eee; font-size: 14px; }
           .totals { margin-top: 40px; text-align: right; width: 300px; margin-left: auto; }
           .totals div { display: flex; justify-content: space-between; padding: 8px 0; }
-          .grand-total { font-weight: bold; font-size: 20px; color: #15803d; border-top: 2px solid #eee; margin-top: 10px; padding-top: 10px !important; }
+          .grand-total { font-weight: bold; font-size: 20px; color: ${brand}; border-top: 2px solid #eee; margin-top: 10px; padding-top: 10px !important; }
           .footer { margin-top: 80px; font-size: 12px; color: #999; text-align: center; }
         </style>
       </head>
       <body>
         <div class="header">
-          <div class="logo">🌿 FARM FRESH</div>
+          <div class="logo">${e(store.logoEmoji)} ${e(store.name.toUpperCase())}</div>
           <div class="invoice-details">
             <h2 style="margin:0">INVOICE</h2>
             <p style="margin:5px 0">ID: ${e(order.orderId || order._id)}</p>
@@ -142,7 +149,7 @@ exports.getInvoice = async (req, res) => {
         <div class="section">
           <div class="address-box">
             <h3>Sold By</h3>
-            <p><strong>Farm Fresh Logistics</strong><br/>123 Harvest Lane, Green Valley<br/>Maharashtra - 400001</p>
+            <p><strong>${e(store.legal.name)}</strong><br/>${e(store.legal.address)}</p>
           </div>
           <div class="address-box">
             <h3>Ship To</h3>
@@ -167,23 +174,23 @@ exports.getInvoice = async (req, res) => {
               <tr>
                 <td>${e(i.name)}</td>
                 <td>${e(i.quantity)}</td>
-                <td>₹${money(i.price)}</td>
-                <td>₹${money(i.quantity * i.price)}</td>
+                <td>${money(i.price)}</td>
+                <td>${money(i.quantity * i.price)}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
         <div class="totals">
-          <div><span>Subtotal</span><span>₹${money(subtotal)}</span></div>
-          <div><span>Shipping</span><span>₹${money(order.shippingCost)}</span></div>
-          ${order.giftWrapCost ? `<div><span>Gift Wrap</span><span>₹${money(order.giftWrapCost)}</span></div>` : ""}
-          ${order.discount ? `<div><span>Discount${order.couponCode ? ` (${e(order.couponCode)})` : ""}</span><span>-₹${money(order.discount)}</span></div>` : ""}
-          <div class="grand-total"><span>Grand Total</span><span>₹${money(order.totalPrice)}</span></div>
+          <div><span>Subtotal</span><span>${money(subtotal)}</span></div>
+          <div><span>Shipping</span><span>${money(order.shippingCost)}</span></div>
+          ${order.giftWrapCost ? `<div><span>Gift Wrap</span><span>${money(order.giftWrapCost)}</span></div>` : ""}
+          ${order.discount ? `<div><span>Discount${order.couponCode ? ` (${e(order.couponCode)})` : ""}</span><span>-${money(order.discount)}</span></div>` : ""}
+          <div class="grand-total"><span>Grand Total</span><span>${money(order.totalPrice)}</span></div>
         </div>
 
         <div class="footer">
-          <p>Thank you for choosing Farm Fresh. This is a computer-generated invoice and does not require a signature.</p>
+          <p>Thank you for choosing ${e(store.name)}. This is a computer-generated invoice and does not require a signature.</p>
         </div>
         <script>window.print();</script>
       </body>

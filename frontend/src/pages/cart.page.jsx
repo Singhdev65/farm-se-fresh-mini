@@ -2,14 +2,20 @@ import { useNavigate, Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { updateQuantity, removeItem, selectCartTotal } from "../store/slices/cartSlice";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, ChevronRight } from "lucide-react";
+import { usePrice, useSite, shippingFor } from "../site/context";
 
 export default function CartPage() {
+  const price = usePrice();
   const dispatch = useDispatch();
   const { items: cartItems } = useSelector((state) => state.cart);
   const totalPrice = useSelector(selectCartTotal);
   const navigate = useNavigate();
 
-  const shipping = totalPrice > 499 ? 0 : 49;
+  const site = useSite();
+  const { user } = useSelector((state) => state.auth);
+  // Estimate for the default speed; checkout shows the exact server quote.
+  const shipping = shippingFor(site, { subtotal: totalPrice, isPremium: user?.isPremium });
+  const threshold = site.shipping.freeShippingThreshold;
   const total = totalPrice + shipping;
 
   if (cartItems.length === 0) {
@@ -20,7 +26,7 @@ export default function CartPage() {
             <ShoppingBag className="h-10 w-10 text-primary-600" />
           </div>
           <h2 className="text-2xl font-display font-bold text-gray-800 mb-3">Your cart is empty</h2>
-          <p className="text-gray-500 mb-8">Looks like you haven't added any fresh produce yet!</p>
+          <p className="text-gray-500 mb-8">Looks like you haven't added anything yet!</p>
           <button
             onClick={() => navigate("/products")}
             className="px-8 py-3 bg-primary-700 hover:bg-primary-600 text-white font-semibold rounded-full transition-colors inline-flex items-center gap-2"
@@ -63,7 +69,7 @@ export default function CartPage() {
                       <Link to={`/product/${item._id}`}>
                         <h3 className="font-semibold text-gray-900 hover:text-primary-700 transition-colors">{item.name}</h3>
                       </Link>
-                      <p className="text-sm text-gray-400">₹{item.price}/{item.unit || "kg"}</p>
+                      <p className="text-sm text-gray-400">{price(item.price)}{item.unit ? `/${item.unit}` : ""}</p>
                     </div>
                     <button
                       onClick={() => dispatch(removeItem(item._id))}
@@ -83,7 +89,7 @@ export default function CartPage() {
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <span className="font-bold text-gray-900">₹{(item.price * item.quantity).toFixed(2)}</span>
+                    <span className="font-bold text-gray-900">{price((item.price * item.quantity))}</span>
                   </div>
                 </div>
               </div>
@@ -98,22 +104,22 @@ export default function CartPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between text-gray-600">
                   <span>Subtotal ({cartItems.length} items)</span>
-                  <span>₹{totalPrice.toFixed(2)}</span>
+                  <span>{price(totalPrice)}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className={shipping === 0 ? "text-green-600 font-medium" : ""}>
-                    {shipping === 0 ? "FREE" : `₹${shipping}`}
+                    {shipping === 0 ? "FREE" : price(shipping)}
                   </span>
                 </div>
-                {totalPrice < 499 && (
+                {threshold !== null && shipping > 0 && totalPrice <= threshold && (
                   <p className="text-xs text-primary-600 bg-primary-50 px-3 py-2 rounded-lg">
-                    Add ₹{(499 - totalPrice).toFixed(0)} more for free delivery!
+                    Add {price(threshold - totalPrice)} more for free delivery!
                   </p>
                 )}
                 <div className="border-t border-gray-100 pt-3 flex justify-between font-bold text-gray-900 text-base">
                   <span>Total</span>
-                  <span>₹{total.toFixed(2)}</span>
+                  <span>{price(total)}</span>
                 </div>
               </div>
 

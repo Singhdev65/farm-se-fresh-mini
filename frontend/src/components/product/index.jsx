@@ -4,8 +4,10 @@ import { addToCart, updateQuantity } from "../../store/slices/cartSlice";
 import { toggleWishlist } from "../../store/slices/wishlistSlice";
 import { Star, ShoppingCart, Plus, Minus, Eye, Heart, Clock } from "lucide-react";
 import toast from "react-hot-toast";
+import { usePrice } from "../../site/context";
 
 export default function ProductCard({ product }) {
+  const price = usePrice();
   const dispatch = useDispatch();
   const { items: cartItems } = useSelector((state) => state.cart);
   const { items: wishlist } = useSelector((state) => state.wishlist);
@@ -96,10 +98,10 @@ export default function ProductCard({ product }) {
         <div className="flex items-center justify-between mt-auto pt-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className={`text-lg font-black ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>₹{displayPrice}</span>
-              {isFlashSale && <span className="text-xs text-gray-400 line-through">₹{product.price}</span>}
+              <span className={`text-lg font-black ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>{price(displayPrice)}</span>
+              {isFlashSale && <span className="text-xs text-gray-400 line-through">{price(product.price)}</span>}
             </div>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">per {product.unit || "harvest"}</p>
+            {product.unit && <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">per {product.unit}</p>}
           </div>
 
           {inCart ? (

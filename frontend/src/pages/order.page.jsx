@@ -3,8 +3,10 @@ import { useSelector, useDispatch } from "react-redux";
 import { clearCart } from "../store/slices/cartSlice";
 import { placeOrder } from "../store/slices/orderSlice";
 import Button from "../components/btn";
+import { usePrice } from "../site/context";
 
 const OrderPage = () => {
+  const price = usePrice();
   const dispatch = useDispatch();
   const { items: cartItems, totalPrice } = useSelector((state) => state.cart);
   const [name, setName] = useState("");
@@ -101,11 +103,11 @@ const OrderPage = () => {
                   <div>
                     <p className="font-medium">{item.name}</p>
                     <p className="text-sm text-gray-600">
-                      ₹{item.price} × {item.quantity} {item.unit}
+                      {price(item.price)} × {item.quantity} {item.unit}
                     </p>
                   </div>
                   <span className="font-semibold">
-                    ₹{(item.price * item.quantity).toFixed(2)}
+                    {price((item.price * item.quantity))}
                   </span>
                 </li>
               ))}
@@ -113,7 +115,7 @@ const OrderPage = () => {
 
             <hr className="my-4" />
             <div className="text-right text-lg font-bold">
-              Total: ₹{totalPrice.toFixed(2)}
+              Total: {price(totalPrice)}
             </div>
           </>
         )}

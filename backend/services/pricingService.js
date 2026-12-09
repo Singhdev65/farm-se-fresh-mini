@@ -3,10 +3,11 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
+const { getStore, formatMoney, currencyDigits } = require("../config/store");
 
-const SHIPPING_RATES = { standard: 49, express: 99, priority: 149 };
-const FREE_SHIPPING_THRESHOLD = 499;
-const GIFT_WRAP_FEE = 50;
+// Shipping rates, the free-shipping rule and fees come from the store config.
+const shippingSpeed = (id, store = getStore()) => store.shipping.speeds.find((s) => s.id === id);
+
 const MAX_QTY_PER_ITEM = 50;
 const MAX_LINES = 100;
 
@@ -17,7 +18,11 @@ class PricingError extends Error {
   }
 }
 
-const round2 = (n) => Math.round(n * 100) / 100;
+// Round to the store currency's smallest unit (2 decimals for INR/USD, 0 for JPY).
+const round2 = (n) => {
+  const f = 10 ** currencyDigits();
+  return Math.round(n * f) / f;
+};
 
 const isFlashSaleLive = (product, now = new Date()) => {
   const fs = product.flashSale;
@@ -57,7 +62,7 @@ const computeCouponDiscount = (coupon, subtotal, now = new Date()) => {
   if (!coupon || !coupon.isActive) throw new PricingError("Invalid or expired coupon code");
   if (coupon.expiryDate && now > coupon.expiryDate) throw new PricingError("Coupon has expired");
   if (subtotal < (coupon.minPurchase || 0)) {
-    throw new PricingError(`Minimum purchase of ₹${coupon.minPurchase} required`);
+    throw new PricingError(`Minimum purchase of ${formatMoney(coupon.minPurchase)} required`);
   }
   if (coupon.usedCount >= coupon.usageLimit) throw new PricingError("Coupon usage limit reached");
 
@@ -75,9 +80,11 @@ const computeCouponDiscount = (coupon, subtotal, now = new Date()) => {
  * Price an order from the database.
  * @returns {{ items, subtotal, shippingCost, giftWrapCost, discount, couponCode, totalPrice, shippingSpeed }}
  */
-const quoteOrder = async ({ items, shippingSpeed = "standard", giftOptions, couponCode, user }) => {
+const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCode, user }) => {
+  const store = getStore();
   const lines = normalizeItems(items);
-  if (!Object.hasOwn(SHIPPING_RATES, shippingSpeed)) throw new PricingError("Invalid shipping speed");
+  const speed = speedId === undefined ? store.shipping.speeds[0] : shippingSpeed(String(speedId), store);
+  if (!speed) throw new PricingError("Invalid shipping speed");
 
   const products = await Product.find({ _id: { $in: lines.map((l) => l.product) } })
     .select("name price stock flashSale isApproved")
@@ -93,10 +100,12 @@ const quoteOrder = async ({ items, shippingSpeed = "standard", giftOptions, coup
   });
 
   const subtotal = round2(pricedItems.reduce((s, i) => s + i.price * i.quantity, 0));
+  const { freeShippingThreshold, freeShippingSpeeds } = store.shipping;
   const freeShipping =
-    user?.isPremium || (shippingSpeed === "standard" && subtotal > FREE_SHIPPING_THRESHOLD);
-  const shippingCost = freeShipping ? 0 : SHIPPING_RATES[shippingSpeed];
-  const giftWrapCost = giftOptions?.isGift === true ? GIFT_WRAP_FEE : 0;
+    (store.features.premiumMembership && user?.isPremium) ||
+    (freeShippingThreshold !== null && freeShippingSpeeds.includes(speed.id) && subtotal > freeShippingThreshold);
+  const shippingCost = freeShipping ? 0 : speed.price;
+  const giftWrapCost = store.features.giftWrap && giftOptions?.isGift === true ? store.checkout.giftWrapFee : 0;
 
   let discount = 0;
   let appliedCode = null;
@@ -116,12 +125,13 @@ const quoteOrder = async ({ items, shippingSpeed = "standard", giftOptions, coup
     discount,
     couponCode: appliedCode,
     totalPrice,
-    shippingSpeed,
+    shippingSpeed: speed.id,
+    currency: store.currency.code,
   };
 };
 
-// Stripe amounts are in the smallest currency unit (paise for INR).
-const toMinorUnits = (amount) => Math.round(amount * 100);
+// Stripe amounts are in the smallest currency unit (paise for INR, cents for USD, yen for JPY).
+const toMinorUnits = (amount) => Math.round(amount * 10 ** currencyDigits());
 
 module.exports = {
   PricingError,
@@ -130,5 +140,4 @@ module.exports = {
   computeCouponDiscount,
   isFlashSaleLive,
   toMinorUnits,
-  SHIPPING_RATES,
 };

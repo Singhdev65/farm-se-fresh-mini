@@ -5,10 +5,12 @@ import { useDispatch } from "react-redux";
 import { loginUser, sendLoginOTP, loginWithOTP, googleLogin, verify2FALogin } from "../store/slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
+import { useSite } from "../site/context";
 
 const TABS = ["email", "otp"];
 
 export default function LoginPage() {
+  const site = useSite();
   const dispatch = useDispatch();
   const [tab, setTab] = useState("email");
   const [email, setEmail] = useState("");
@@ -31,7 +33,7 @@ export default function LoginPage() {
         if (result?.require2FA) {
           setTwoFA({ active: true, tempToken: result.tempToken, code: "" });
         } else {
-          toast.success("Welcome back! 🌿");
+          toast.success("Welcome back!");
           navigate(sessionStorage.getItem("redirectAfterLogin") || "/");
         }
       } else {
@@ -64,7 +66,7 @@ export default function LoginPage() {
       if (loginWithOTP.fulfilled.match(resultAction) && resultAction.payload?.require2FA) {
         setTwoFA({ active: true, tempToken: resultAction.payload.tempToken, code: "" });
       } else if (loginWithOTP.fulfilled.match(resultAction)) {
-        toast.success("Welcome! 🌿");
+        toast.success("Welcome!");
         navigate(sessionStorage.getItem("redirectAfterLogin") || "/");
       } else {
         setError(resultAction.payload);
@@ -79,7 +81,7 @@ export default function LoginPage() {
     try {
       const resultAction = await dispatch(verify2FALogin({ tempToken: twoFA.tempToken, code: twoFA.code }));
       if (verify2FALogin.fulfilled.match(resultAction)) {
-        toast.success("Welcome back! 🌿");
+        toast.success("Welcome back!");
         navigate("/");
       } else {
         setError(resultAction.payload);
@@ -95,7 +97,7 @@ export default function LoginPage() {
       if (googleLogin.fulfilled.match(resultAction) && resultAction.payload?.require2FA) {
         setTwoFA({ active: true, tempToken: resultAction.payload.tempToken, code: "" });
       } else if (googleLogin.fulfilled.match(resultAction)) {
-        toast.success("Signed in with Google! 🌿");
+        toast.success("Signed in with Google!");
         navigate("/");
       } else {
         setError(resultAction.payload);
@@ -146,7 +148,7 @@ export default function LoginPage() {
               <Leaf className="h-8 w-8 text-white" />
             </div>
             <h1 className="text-2xl font-display font-bold text-white mb-1">Welcome Back!</h1>
-            <p className="text-primary-200 text-sm">Sign in to your FarmFresh account</p>
+            <p className="text-primary-200 text-sm">Sign in to your {site.name} account</p>
           </div>
 
           <div className="px-8 py-8">

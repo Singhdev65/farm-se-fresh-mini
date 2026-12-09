@@ -1,36 +1,42 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
-import { clearCart } from "../store/slices/cartSlice";
+import { clearCart, selectCartTotal } from "../store/slices/cartSlice";
 import { placeOrder, validatePromo } from "../store/slices/orderSlice";
 import api from "../api/axios";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { MapPin, CreditCard, CheckCircle, ChevronRight, Lock, Plus, FileText, Truck, Clock as ClockIcon, Gift, Info, Tag, Ticket } from "lucide-react";
 import toast from "react-hot-toast";
+import { useSite, usePrice, shippingFor } from "../site/context";
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const STEPS = ["Address", "Delivery", "Payment", "Review", "Finish"];
 
-const SHIPPING_SPEEDS = [
-  { id: "standard", label: "Standard Delivery", price: 49, days: "3-5 days", icon: Truck },
-  { id: "express", label: "Express Delivery", price: 99, days: "1-2 days", icon: Truck },
-  { id: "priority", label: "Priority Delivery", price: 149, days: "Same day", icon: Truck },
+const PAYMENT_OPTIONS = [
+  { value: "cod", label: "Cash on Delivery", desc: "Pay when your order arrives" },
+  { value: "upi", label: "UPI Payment", desc: "PhonePe, GPay, Paytm & more" },
+  { value: "card", label: "Credit / Debit Card (Stripe)", desc: "Secured by Stripe" },
 ];
 
-const TIME_SLOTS = ["08:00 AM - 12:00 PM", "12:00 PM - 04:00 PM", "04:00 PM - 08:00 PM"];
-
 // ─── Inner Payment Form ────────────────────────────────────────────────────
-function StripePaymentForm({ onContinue, onBack, loading }) {
-  const [payment, setPayment] = useState("cod");
+// Stays mounted through the review step (just hidden) so the card field still
+// exists when the order is placed.
+function StripePaymentForm({ onContinue, onBack, loading, total, hidden }) {
+  const site = useSite();
+  const price = usePrice();
+  const cardAllowed = total >= site.checkout.cardMinimum;
+  const options = PAYMENT_OPTIONS.filter(
+    (o) => site.checkout.paymentMethods.includes(o.value) && (o.value !== "card" || cardAllowed)
+  );
+  const [payment, setPayment] = useState(options[0]?.value || "cod");
 
   const handleNext = async () => {
     onContinue(payment);
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-7 animate-fade-in">
+    <div className={`bg-white rounded-2xl border border-gray-100 shadow-sm p-7 animate-fade-in ${hidden ? "hidden" : ""}`}>
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center">
           <CreditCard className="h-5 w-5 text-primary-700" />
@@ -39,11 +45,7 @@ function StripePaymentForm({ onContinue, onBack, loading }) {
       </div>
 
       <div className="space-y-3 mb-5">
-        {[
-          { value: "cod", label: "Cash on Delivery", desc: "Pay when your order arrives" },
-          { value: "upi", label: "UPI Payment", desc: "PhonePe, GPay, Paytm & more" },
-          { value: "card", label: "Credit / Debit Card (Stripe)", desc: "Secured by Stripe" },
-        ].map((opt) => (
+        {options.map((opt) => (
           <label key={opt.value}
             className={`flex items-center gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${payment === opt.value ? "border-primary-500 bg-primary-50" : "border-gray-100 hover:border-gray-200"}`}>
             <input type="radio" name="payment" value={opt.value} checked={payment === opt.value} onChange={(e) => setPayment(e.target.value)} className="accent-primary-700" />
@@ -54,6 +56,10 @@ function StripePaymentForm({ onContinue, onBack, loading }) {
           </label>
         ))}
       </div>
+
+      {site.checkout.paymentMethods.includes("card") && !cardAllowed && (
+        <p className="text-xs text-gray-500 mb-4">Card payment is available on orders of {price(site.checkout.cardMinimum)} or more.</p>
+      )}
 
       {payment === "card" && (
         <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-4">
@@ -84,9 +90,13 @@ function CheckoutContent() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   
-  const { items: cartItems, totalPrice } = useSelector((state) => state.cart);
+  const site = useSite();
+  const price = usePrice();
+  const { items: cartItems } = useSelector((state) => state.cart);
+  const totalPrice = useSelector(selectCartTotal);
   const { user } = useSelector((state) => state.auth);
-  const { addresses, defaultAddress } = useSelector((state) => state.address);
+  const { items: addresses = [] } = useSelector((state) => state.address);
+  const defaultAddress = addresses.find((a) => a.isDefault);
   
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -99,8 +109,10 @@ function CheckoutContent() {
     name: user?.name || "", phone: "", street: "", city: "", state: "", pincode: "", landmark: "",
   });
   
-  const [speed, setSpeed] = useState("standard");
-  const [slot, setSlot] = useState({ date: new Date().toISOString().split("T")[0], time: TIME_SLOTS[0] });
+  const speeds = site.shipping.speeds;
+  const timeSlots = site.checkout.deliverySlots;
+  const [speed, setSpeed] = useState(speeds[0]?.id);
+  const [slot, setSlot] = useState({ date: new Date().toISOString().split("T")[0], time: timeSlots[0] });
   const [gift, setGift] = useState({ isGift: false, giftMessage: "" });
   const [paymentMethod, setPaymentMethod] = useState("cod");
 
@@ -134,11 +146,43 @@ function CheckoutContent() {
     setValidatingCoupon(false);
   };
 
-  // Premium Shipping Logic
-  const baseShipping = SHIPPING_SPEEDS.find(s => s.id === speed).price;
-  const shippingCost = (user?.isPremium || (totalPrice > 499 && speed === "standard")) ? 0 : baseShipping;
-  
-  const total = totalPrice + shippingCost + (gift.isGift ? 50 : 0) - discountAmount;
+  // The server prices the order; this page shows its quote instead of doing its own maths.
+  const [quote, setQuote] = useState(null);
+  const quoteKey = JSON.stringify({
+    items: cartItems.map((i) => ({ product: i._id, quantity: i.quantity })),
+    shippingSpeed: speed,
+    giftOptions: { isGift: gift.isGift },
+    couponCode: appliedCoupon || undefined,
+  });
+  useEffect(() => {
+    if (cartItems.length === 0) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .post("/orders/quote", JSON.parse(quoteKey))
+        .then((res) => !cancelled && setQuote(res.data))
+        .catch((err) => {
+          if (cancelled) return;
+          setQuote(null);
+          toast.error(err.response?.data?.message || "Could not price your order");
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [quoteKey, cartItems.length]);
+
+  // Shown only until the quote arrives.
+  const estimate = {
+    subtotal: totalPrice,
+    shippingCost: shippingFor(site, { subtotal: totalPrice, speedId: speed, isPremium: user?.isPremium }),
+    giftWrapCost: site.features.giftWrap && gift.isGift ? site.checkout.giftWrapFee : 0,
+    discount: discountAmount,
+  };
+  const shown = quote || estimate;
+  const shippingCost = shown.shippingCost;
+  const total = quote ? quote.totalPrice : estimate.subtotal + estimate.shippingCost + estimate.giftWrapCost - estimate.discount;
 
   if (cartItems.length === 0 && step < 4) { navigate("/cart"); return null; }
 
@@ -174,7 +218,7 @@ function CheckoutContent() {
         shippingAddress: addr,
         paymentMethod,
         stripePaymentIntentId,
-        deliverySlot: { date: slot.date, slot: slot.time },
+        deliverySlot: timeSlots.length ? { date: slot.date, slot: slot.time } : undefined,
       };
 
       const resultAction = await dispatch(placeOrder(orderData));
@@ -182,7 +226,7 @@ function CheckoutContent() {
         setOrderId(resultAction.payload.orderId);
         dispatch(clearCart());
         setStep(4);
-        toast.success("Order placed successfully! 🌿");
+        toast.success("Order placed successfully!");
       } else {
         throw new Error(resultAction.payload);
       }
@@ -293,20 +337,20 @@ function CheckoutContent() {
                     <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-600"><Truck className="h-6 w-6" /></div>
                     <div className="flex-1">
                       <h2 className="text-2xl font-display font-bold text-gray-900">Shipping Speed</h2>
-                      {user?.isPremium && <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mt-1">✨ Prime Exclusive: Free Shipping on all speeds</p>}
+                      {site.features.premiumMembership && user?.isPremium && <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mt-1">✨ Premium: Free Shipping on all speeds</p>}
                     </div>
                   </div>
                   <div className="grid sm:grid-cols-3 gap-4">
-                    {SHIPPING_SPEEDS.map(s => {
-                      const isFree = user?.isPremium || (totalPrice > 499 && s.id === "standard");
+                    {speeds.map(s => {
+                      const isFree = shippingFor(site, { subtotal: totalPrice, speedId: s.id, isPremium: user?.isPremium }) === 0;
                       return (
                         <div key={s.id} onClick={() => setSpeed(s.id)}
                           className={`p-6 rounded-3xl border-2 cursor-pointer transition-all ${speed === s.id ? "border-orange-500 bg-orange-50/50" : "border-gray-50 hover:bg-gray-50"}`}>
-                          <s.icon className={`h-6 w-6 mb-4 ${speed === s.id ? "text-orange-600" : "text-gray-400"}`} />
+                          <Truck className={`h-6 w-6 mb-4 ${speed === s.id ? "text-orange-600" : "text-gray-400"}`} />
                           <p className="font-bold text-gray-900 text-sm">{s.label}</p>
                           <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase">{s.days}</p>
                           <p className={`mt-4 font-black ${isFree ? "text-green-600" : "text-gray-900"}`}>
-                            {isFree ? "FREE" : `₹${s.price}`}
+                            {isFree ? "FREE" : price(s.price)}
                           </p>
                         </div>
                       );
@@ -314,20 +358,20 @@ function CheckoutContent() {
                   </div>
                 </div>
 
-                <div>
+                {timeSlots.length > 0 && <div>
                   <div className="flex items-center gap-4 mb-6">
                     <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600"><ClockIcon className="h-6 w-6" /></div>
                     <h2 className="text-2xl font-display font-bold text-gray-900">Delivery Slot</h2>
                   </div>
                   <div className="flex flex-wrap gap-3">
-                    {TIME_SLOTS.map(t => (
+                    {timeSlots.map(t => (
                       <button key={t} onClick={() => setSlot({...slot, time: t})}
                         className={`px-6 py-3 rounded-2xl font-bold text-xs transition-all ${slot.time === t ? "bg-blue-600 text-white shadow-lg" : "bg-gray-50 text-gray-500 hover:bg-gray-100"}`}>
                         {t}
                       </button>
                     ))}
                   </div>
-                </div>
+                </div>}
 
                 <div className="pt-8 border-t border-gray-100 flex gap-4">
                    <button onClick={() => setStep(0)} className="px-8 py-4 bg-gray-50 text-gray-700 font-bold rounded-2xl">Back</button>
@@ -336,8 +380,8 @@ function CheckoutContent() {
               </div>
             )}
 
-            {step === 2 && (
-              <StripePaymentForm total={total} onContinue={(m) => { setPaymentMethod(m); setStep(3); }} onBack={() => setStep(1)} loading={loading} />
+            {(step === 2 || step === 3) && (
+              <StripePaymentForm total={total} hidden={step !== 2} onContinue={(m) => { setPaymentMethod(m); setStep(3); }} onBack={() => setStep(1)} loading={loading} />
             )}
 
             {step === 3 && (
@@ -357,25 +401,25 @@ function CheckoutContent() {
                     <div className="space-y-3">
                       <p className="text-[10px] font-black uppercase tracking-widest text-orange-700">Delivery Schedule</p>
                       <div className="p-5 bg-orange-50 rounded-2xl">
-                        <p className="font-bold text-sm text-orange-900">{SHIPPING_SPEEDS.find(s => s.id === speed).label}</p>
-                        <p className="text-xs text-orange-800/70 mt-1">{slot.time} · {slot.date}</p>
+                        <p className="font-bold text-sm text-orange-900">{speeds.find(s => s.id === speed)?.label}</p>
+                        {timeSlots.length > 0 && <p className="text-xs text-orange-800/70 mt-1">{slot.time} · {slot.date}</p>}
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  {site.features.giftWrap && <div className="space-y-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-purple-700">Personalize</p>
                     <label className="flex items-start gap-4 p-5 bg-purple-50 rounded-2xl cursor-pointer">
                       <input type="checkbox" checked={gift.isGift} onChange={e => setGift({...gift, isGift: e.target.checked})} className="mt-1" />
                       <div className="flex-1">
-                        <p className="font-bold text-sm text-purple-900">Add Gift Wrap (+₹50)</p>
+                        <p className="font-bold text-sm text-purple-900">Add Gift Wrap (+{price(site.checkout.giftWrapFee)})</p>
                         {gift.isGift && (
                           <input placeholder="Personal message..." value={gift.giftMessage} onChange={e => setGift({...gift, giftMessage: e.target.value})}
                             className="w-full mt-3 bg-white border border-purple-200 rounded-xl px-4 py-3 text-xs focus:outline-none" />
                         )}
                       </div>
                     </label>
-                  </div>
+                  </div>}
 
                   <div className="pt-8 border-t border-gray-100 flex gap-4">
                     <button onClick={() => setStep(2)} className="px-8 py-4 bg-gray-50 text-gray-700 font-bold rounded-2xl">Back</button>
@@ -394,7 +438,7 @@ function CheckoutContent() {
                   <CheckCircle className="h-12 w-12 text-green-500" />
                 </div>
                 <h1 className="text-3xl font-display font-black text-gray-900 mb-2">Order Confirmed! 🎉</h1>
-                <p className="text-gray-400 mb-10">Your seeds are sown. We'll harvest them soon.</p>
+                <p className="text-gray-400 mb-10">Thank you for your order. We've emailed you the details.</p>
                 <div className="bg-gray-50 p-6 rounded-3xl border border-gray-100 inline-block mb-10">
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Order ID</p>
                   <p className="text-xl font-mono font-bold text-primary-700">{orderId}</p>
@@ -443,28 +487,28 @@ function CheckoutContent() {
                     <div key={i._id} className="flex gap-4 text-xs">
                       <img src={i.image} className="w-10 h-10 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 truncate"><p className="font-bold">{i.name}</p><p className="text-gray-400">Qty: {i.quantity}</p></div>
-                      <p className="font-bold">₹{(i.price * i.quantity).toFixed(0)}</p>
+                      <p className="font-bold">{price((i.price * i.quantity))}</p>
                     </div>
                   ))}
                 </div>
                 <div className="border-t border-gray-50 pt-5 space-y-2 text-sm">
-                  <div className="flex justify-between text-gray-500"><span>Subtotal</span><span>₹{totalPrice.toFixed(0)}</span></div>
+                  <div className="flex justify-between text-gray-500"><span>Subtotal</span><span>{price(shown.subtotal)}</span></div>
                   <div className="flex justify-between text-gray-500">
                     <span>Shipping</span>
-                    <span className={shippingCost === 0 ? "text-green-600 font-bold" : ""}>{shippingCost === 0 ? "FREE" : `₹${shippingCost}`}</span>
+                    <span className={shippingCost === 0 ? "text-green-600 font-bold" : ""}>{shippingCost === 0 ? "FREE" : price(shippingCost)}</span>
                   </div>
-                  {gift.isGift && <div className="flex justify-between text-purple-600"><span>Gift Wrap</span><span>₹50</span></div>}
-                  {discountAmount > 0 && <div className="flex justify-between text-green-600 font-bold"><span>Discount</span><span>-₹{discountAmount.toFixed(0)}</span></div>}
-                  <div className="flex justify-between text-lg font-black text-gray-900 pt-4 border-t border-gray-100"><span>Total</span><span>₹{total.toFixed(0)}</span></div>
+                  {shown.giftWrapCost > 0 && <div className="flex justify-between text-purple-600"><span>Gift Wrap</span><span>{price(shown.giftWrapCost)}</span></div>}
+                  {shown.discount > 0 && <div className="flex justify-between text-green-600 font-bold"><span>Discount</span><span>-{price(shown.discount)}</span></div>}
+                  <div className="flex justify-between text-lg font-black text-gray-900 pt-4 border-t border-gray-100"><span>Total</span><span>{price(total)}</span></div>
                 </div>
 
-                <div className="mt-6 p-4 bg-primary-50 rounded-2xl border border-primary-100">
+                {site.copy.checkoutNote && <div className="mt-6 p-4 bg-primary-50 rounded-2xl border border-primary-100">
                   <div className="flex items-center gap-2 text-primary-700 mb-1">
                     <Info className="h-3.5 w-3.5" />
-                    <p className="text-[10px] font-bold uppercase tracking-widest">Safe Harvest</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest">Good to know</p>
                   </div>
-                  <p className="text-[10px] text-primary-800/70 leading-relaxed">Your produce is harvested fresh only after payment. Delivered within your selected slot.</p>
-                </div>
+                  <p className="text-[10px] text-primary-800/70 leading-relaxed">{site.copy.checkoutNote}</p>
+                </div>}
               </div>
             </div>
           )}

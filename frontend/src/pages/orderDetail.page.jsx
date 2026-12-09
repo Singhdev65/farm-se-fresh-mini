@@ -8,10 +8,15 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../api/axios";
+import { usePrice, useSite } from "../site/context";
 
 
 
 export default function OrderDetailPage() {
+  const formatPrice = usePrice();
+  // Amounts are shown in the currency the order was placed in.
+  const price = (amount) => formatPrice(amount, order?.currency);
+  const site = useSite();
   const { id } = useParams();
   const dispatch = useDispatch();
   const { currentOrder: order, loading } = useSelector((state) => state.order);
@@ -58,7 +63,7 @@ export default function OrderDetailPage() {
     }
   };
 
-  if (loading) return <div className="p-20 text-center animate-pulse text-gray-400">Loading harvest details...</div>;
+  if (loading) return <div className="p-20 text-center animate-pulse text-gray-400">Loading order details...</div>;
   if (!order) return <div className="p-20 text-center text-red-500">Order not found.</div>;
 
   const currentStep = STATUS_STEPS.findIndex(s => s.id === order.status);
@@ -68,7 +73,7 @@ export default function OrderDetailPage() {
     <div className="bg-gray-50 min-h-screen py-10">
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
         <Link to="/profile" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-900 mb-8 transition-all font-bold group">
-          <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" /> Back to My Harvests
+          <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" /> Back to My Orders
         </Link>
 
         {/* Header Dashboard */}
@@ -150,7 +155,7 @@ export default function OrderDetailPage() {
               <div className="p-8 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-primary-700 shadow-sm"><Package className="h-5 w-5" /></div>
-                  <h2 className="font-display font-bold text-gray-900">Harvest Basket</h2>
+                  <h2 className="font-display font-bold text-gray-900">Items</h2>
                 </div>
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">{order.items.length} Items</span>
               </div>
@@ -163,20 +168,21 @@ export default function OrderDetailPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-display font-bold text-gray-900 text-base truncate mb-1">{item.product?.name || item.name}</h4>
-                      <p className="text-xs text-primary-700 font-bold bg-primary-50 px-2 py-0.5 rounded-md inline-block">₹{item.price} / unit</p>
+                      <p className="text-xs text-primary-700 font-bold bg-primary-50 px-2 py-0.5 rounded-md inline-block">{price(item.price)} / unit</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-lg font-display font-black text-gray-900">₹{(item.price * item.quantity).toFixed(0)}</p>
+                      <p className="text-lg font-display font-black text-gray-900">{price((item.price * item.quantity))}</p>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="p-8 bg-gray-50/50 border-t border-gray-100">
                 <div className="space-y-3 max-w-sm ml-auto text-sm">
-                  <div className="flex justify-between text-gray-500"><span>Basket Total</span><span className="font-bold">₹{(order.totalPrice - (order.totalPrice > 499 ? 0 : 49) - (order.giftOptions?.isGift ? 50 : 0)).toFixed(2)}</span></div>
-                  <div className="flex justify-between text-gray-500"><span>Shipping ({order.shippingSpeed || "standard"})</span><span className="font-bold">{order.totalPrice > 499 ? "FREE" : "₹49.00"}</span></div>
-                  {order.giftOptions?.isGift && <div className="flex justify-between text-purple-600"><span>Gift Wrap ✨</span><span className="font-bold">₹50.00</span></div>}
-                  <div className="flex justify-between text-2xl font-display font-black text-primary-700 pt-4 border-t border-gray-100"><span>Total</span><span>₹{order.totalPrice.toFixed(0)}</span></div>
+                  <div className="flex justify-between text-gray-500"><span>Items Total</span><span className="font-bold">{price(order.subtotal ?? order.items.reduce((s, i) => s + i.price * i.quantity, 0))}</span></div>
+                  <div className="flex justify-between text-gray-500"><span>Shipping ({site.shipping.speeds.find((s) => s.id === order.shippingSpeed)?.label || order.shippingSpeed || "standard"})</span><span className="font-bold">{order.shippingCost ? price(order.shippingCost) : "FREE"}</span></div>
+                  {order.giftWrapCost > 0 && <div className="flex justify-between text-purple-600"><span>Gift Wrap ✨</span><span className="font-bold">{price(order.giftWrapCost)}</span></div>}
+                  {order.discount > 0 && <div className="flex justify-between text-green-600"><span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span><span className="font-bold">-{price(order.discount)}</span></div>}
+                  <div className="flex justify-between text-2xl font-display font-black text-primary-700 pt-4 border-t border-gray-100"><span>Total</span><span>{price(order.totalPrice)}</span></div>
                 </div>
               </div>
             </div>
@@ -217,16 +223,18 @@ export default function OrderDetailPage() {
               </div>
             </div>
 
+            {(site.features.deliverySlots || order.deliverySlot?.slot) && (
             <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 p-8">
               <div className="flex items-center gap-3 mb-6 text-blue-600">
                 <ClockIcon className="h-5 w-5" />
-                <h3 className="font-display font-bold text-gray-900">Harvest Slot</h3>
+                <h3 className="font-display font-bold text-gray-900">Delivery Slot</h3>
               </div>
               <div className="bg-blue-50 p-5 rounded-3xl border border-blue-100">
-                <p className="text-sm font-bold text-blue-900 uppercase">{order.deliverySlot?.slot || "09:00 AM - 12:00 PM"}</p>
-                <p className="text-xs text-blue-700/70 mt-1">{order.deliverySlot?.date ? new Date(order.deliverySlot.date).toLocaleDateString("en-IN", { weekday: 'long', month: 'long', day: 'numeric' }) : "Arriving soon"}</p>
+                <p className="text-sm font-bold text-blue-900 uppercase">{order.deliverySlot?.slot || "Any time"}</p>
+                <p className="text-xs text-blue-700/70 mt-1">{order.deliverySlot?.date ? new Date(order.deliverySlot.date).toLocaleDateString(site.currency.locale, { weekday: 'long', month: 'long', day: 'numeric' }) : "Arriving soon"}</p>
               </div>
             </div>
+            )}
 
             <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 p-8">
               <div className="flex items-center gap-3 mb-6 text-orange-600">
@@ -244,7 +252,7 @@ export default function OrderDetailPage() {
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/10 rounded-full -mr-16 -mt-16 animate-pulse" />
               <HelpCircle className="h-6 w-6 text-primary-400 mb-4" />
               <h3 className="text-lg font-display font-bold mb-2">Need Support?</h3>
-              <p className="text-xs text-gray-400 leading-relaxed mb-6">Issues with your harvest? Our farmhands are available 24/7 to help you out.</p>
+              <p className="text-xs text-gray-400 leading-relaxed mb-6">Issues with your order? Our support team is here to help.</p>
               <button className="w-full py-4 bg-white/10 hover:bg-white/20 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border border-white/10">
                 Contact Support Hub
               </button>

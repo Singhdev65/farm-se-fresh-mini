@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { useSite } from "../../site/context";
 
-const SITE = "Farm-se-Fresh";
 const TITLES = [
-  [/^\/$/, "Fresh organic groceries delivered"],
-  [/^\/products/, "Shop organic produce"],
+  [/^\/products/, "Shop"],
   [/^\/product\//, "Product"],
   [/^\/cart/, "Your cart"],
   [/^\/checkout/, "Checkout"],
@@ -20,9 +19,10 @@ const TITLES = [
 // Sets a per-page document title.
 export default function PageTitle() {
   const { pathname } = useLocation();
+  const { name, tagline } = useSite();
   useEffect(() => {
-    const match = TITLES.find(([re]) => re.test(pathname));
-    document.title = match ? `${match[1]} | ${SITE}` : `Page not found | ${SITE}`;
-  }, [pathname]);
+    const match = pathname === "/" ? [null, tagline || "Home"] : TITLES.find(([re]) => re.test(pathname));
+    document.title = match ? `${match[1]} | ${name}` : `Page not found | ${name}`;
+  }, [pathname, name, tagline]);
   return null;
 }

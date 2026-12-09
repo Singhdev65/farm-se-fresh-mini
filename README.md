@@ -1,5 +1,7 @@
 # Farm-se-Fresh 🌿
 
+A full online store (catalog, cart, checkout, payments, accounts) that can be rebranded for any vendor from one config file. See [Setting up a store for a new vendor](#setting-up-a-store-for-a-new-vendor).
+
 Farm-se-Fresh is an organic grocery shop. The frontend uses React 19, Vite, Redux Toolkit and Tailwind. The backend uses Express 5 and MongoDB (Mongoose). Card payments go through Stripe, and sign-in supports password, email OTP, Google and TOTP two-factor.
 
 ```
@@ -61,6 +63,7 @@ The server checks these at startup. It refuses to start if anything required is 
 | `PORT` | | Default `5000` |
 | `TRUST_PROXY` | | Number of proxies in front of the API. Default `1` in production. Needed for correct client IPs and rate limits. |
 | `LOG_LEVEL` | | `debug`, `info`, `warn` or `error` |
+| `STORE_CONFIG_PATH` | | Path to the store config JSON (see below). Defaults to `backend/store.config.json` if it exists |
 
 ### Frontend (`frontend/.env`, baked in at build time)
 
@@ -69,8 +72,31 @@ The server checks these at startup. It refuses to start if anything required is 
 | `VITE_API_URL` | Public URL of the API |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | `pk_live_...` in production |
 | `VITE_GOOGLE_CLIENT_ID` | Same client id as the backend |
+| `VITE_STORE_NAME`, `VITE_STORE_TAGLINE`, `VITE_STORE_DESCRIPTION`, `VITE_THEME_COLOR` | Page title and link-preview text in `index.html`, read by crawlers before the app loads. Keep them in step with the store config |
 
 Never put secret keys in `VITE_*` variables. Everything in them is visible in the browser.
+
+## Setting up a store for a new vendor
+
+Each vendor gets their own deployment (database, API and web app). Everything that differs between vendors lives in one file, so the code stays the same for all of them.
+
+1. Copy `backend/store.config.example.json` to `backend/store.config.json` (or anywhere, and point `STORE_CONFIG_PATH` at it).
+2. Edit it. Any key you leave out keeps the default, which is the original Farm-se-Fresh store. It covers:
+   - **Brand:** `name`, `shortName`, `tagline`, `description`, `logoUrl` (or `logoEmoji`), `contact`, `social` links, and `legal` (seller name and address on invoices).
+   - **Colours:** `theme.primary` and `theme.secondary`, each a full `50` to `900` palette of `#rrggbb` values. [Tailwind's palettes](https://tailwindcss.com/docs/colors) or any palette generator work.
+   - **Money:** `currency.code` (ISO code such as `INR` or `USD`) and `currency.locale` (such as `en-IN`). Card payments use the same currency, so it must be one your Stripe account accepts.
+   - **Shipping:** `shipping.speeds` (id, label, price, days), `freeShippingThreshold` (`null` for none), and which speeds it applies to.
+   - **Checkout:** `checkout.paymentMethods` (`card`, `upi`, `cod`), `giftWrapFee`, `deliverySlots`, `cardMinimum`.
+   - **Features:** turn `giftWrap`, `deliverySlots`, `flashSales` and `premiumMembership` on or off.
+   - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder, emails), `heroImages`, `featuredCategories`.
+3. Set the `VITE_STORE_*` values in `frontend/.env` to match.
+4. Start the API. It validates the file and refuses to start with a list of problems if anything is wrong.
+
+The storefront reads these settings from `GET /store` when it loads, so changing them needs an API restart but no frontend rebuild (except the `VITE_STORE_*` page-title values). Prices are always worked out on the server from the same file: checkout shows the server's quote from `POST /orders/quote`.
+
+With Docker, mount the file into the API container, for example add `- ./backend/store.config.json:/app/store.config.json:ro` under the `api` service's `volumes`.
+
+Still to come for a full vendor template: product and category management, an admin panel, GST invoices, and a transactional email provider.
 
 ## Deploying
 

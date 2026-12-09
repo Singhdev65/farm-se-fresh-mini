@@ -1,14 +1,17 @@
-import { ShoppingCart, User, Search, Leaf, Menu, X, ChevronDown, LogOut, Package, Heart } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, X, ChevronDown, LogOut, Package, Heart } from "lucide-react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
 import { selectCartCount } from "../../store/slices/cartSlice";
 import { useState, useEffect, useRef } from "react";
+import Logo from "../app/Logo";
+import { useSite } from "../../site/context";
 
 const Header = () => {
   const dispatch = useDispatch();
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
+  const site = useSite();
   const totalQuantity = useSelector(selectCartCount);
   const navigate = useNavigate();
   
@@ -54,12 +57,7 @@ const Header = () => {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="bg-primary-700 rounded-lg p-1.5 group-hover:bg-primary-600 transition-colors">
-              <Leaf className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-display font-bold text-gray-900">
-              Farm<span className="text-primary-700">Fresh</span>
-            </span>
+            <Logo />
           </Link>
 
           {/* Desktop Nav Links */}
@@ -84,7 +82,7 @@ const Header = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search fresh produce..."
+                  placeholder={site.copy.searchPlaceholder || "Search products..."}
                   className="w-full pl-4 pr-10 py-2 text-sm bg-gray-100 border border-transparent rounded-full focus:outline-none focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-200 transition-all"
                 />
                 <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-primary-700 transition-colors">
@@ -190,7 +188,7 @@ const Header = () => {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search fresh produce..."
+                      placeholder={site.copy.searchPlaceholder || "Search products..."}
                       className="w-full pl-4 pr-10 py-2.5 text-sm bg-gray-100 rounded-full focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary-200 transition-all"
                     />
                     <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"><Search className="h-4 w-4" /></button>

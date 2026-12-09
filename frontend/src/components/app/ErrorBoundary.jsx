@@ -24,7 +24,7 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-        <p className="text-5xl mb-4">🥕</p>
+        <p className="text-5xl mb-4">😕</p>
         <h1 className="text-2xl font-display font-bold text-gray-900 mb-2">Something went wrong</h1>
         <p className="text-gray-500 mb-6">Please refresh the page. If it keeps happening, try again in a few minutes.</p>
         <button
