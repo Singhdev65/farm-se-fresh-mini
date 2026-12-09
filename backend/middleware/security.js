@@ -83,6 +83,8 @@ const applySecurity = (app) => {
     cors({
       origin: (origin, cb) => cb(null, !origin || origins.includes(origin)),
       credentials: true,
+      // Paged lists report their total here; the admin panel reads it.
+      exposedHeaders: ["X-Total-Count"],
     })
   );
 

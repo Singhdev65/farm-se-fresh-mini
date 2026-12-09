@@ -1,4 +1,4 @@
-import { ShoppingCart, User, Search, Menu, X, ChevronDown, LogOut, Package, Heart } from "lucide-react";
+import { ShoppingCart, User, Search, Menu, LayoutDashboard, X, ChevronDown, LogOut, Package, Heart } from "lucide-react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
@@ -130,6 +130,12 @@ const Header = () => {
                     </div>
                     <p className="text-[10px] text-gray-400 truncate">{user.email}</p>
                   </div>
+                  {user.role === "admin" && (
+                    <Link to="/admin" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-50 transition-colors">
+                      <LayoutDashboard className="h-4 w-4" />
+                      Store admin
+                    </Link>
+                  )}
                   <Link to="/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                     <User className="h-4 w-4 text-gray-400" />
                     My Profile

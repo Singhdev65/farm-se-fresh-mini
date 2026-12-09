@@ -16,6 +16,7 @@ const wishlistController = require("../controllers/wishlistController");
 const adminController = require("../controllers/adminController");
 const storeController = require("../controllers/storeController");
 const catalogController = require("../controllers/catalogController");
+const couponController = require("../controllers/couponController");
 
 // Middleware
 const { protect, requireSelf } = require("../middleware/authMiddleware");
@@ -168,6 +169,11 @@ router.delete("/admin/products/:id", catalogController.deleteProduct);
 router.put("/admin/products/:id/moderate", adminController.moderateProduct);
 
 router.post("/admin/uploads", writeLimiter, upload.single("image"), catalogController.uploadImage);
+
+router.get("/admin/coupons", couponController.list);
+router.post("/admin/coupons", couponController.create);
+router.put("/admin/coupons/:id", couponController.update);
+router.delete("/admin/coupons/:id", couponController.remove);
 
 router.get("/admin/orders", adminController.getAllOrdersAdmin);
 router.put("/admin/orders/:id", adminController.updateOrderStatusAdmin);
