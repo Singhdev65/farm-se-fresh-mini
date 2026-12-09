@@ -17,7 +17,9 @@ exports.getAllProducts = async (req, res) => {
       filter.category = new RegExp(`^${escapeRegex(category.trim().slice(0, 50))}$`, "i");
     }
     if (typeof search === "string" && search.trim()) {
-      filter.name = new RegExp(escapeRegex(search.trim().slice(0, 50)), "i");
+      // Name, brand, tags and product details, so "Rowling" or an ISBN finds a book.
+      const re = new RegExp(escapeRegex(search.trim().slice(0, 50)), "i");
+      filter.$or = [{ name: re }, { brand: re }, { tags: re }, { "attributes.value": re }];
     }
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || MAX_LIMIT, 1), MAX_LIMIT);

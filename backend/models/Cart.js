@@ -6,6 +6,8 @@ const cartItemSchema = new mongoose.Schema({
     ref: "Product",
     required: true,
   },
+  // The chosen variant (size, colour...) for products with options.
+  variant: { type: mongoose.Schema.Types.ObjectId },
   quantity: {
     type: Number,
     required: true,

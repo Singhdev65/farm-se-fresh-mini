@@ -1,0 +1,166 @@
+{
+  "name": "Thread & Sole",
+  "shortName": "Thread & Sole",
+  "tagline": "Everyday clothes and shoes",
+  "description": "Thread & Sole makes everyday clothes and shoes in sizes for everyone.",
+  "logoUrl": "",
+  "logoEmoji": "👟",
+  "contact": {
+    "email": "hello@example.com",
+    "phone": "+1 (555) 010-3000",
+    "address": "88 Market St, San Francisco, CA"
+  },
+  "legal": {
+    "name": "Thread & Sole Inc.",
+    "address": "88 Market St, San Francisco, CA 94105, USA"
+  },
+  "social": {
+    "instagram": "https://instagram.com/example"
+  },
+  "theme": {
+    "primary": {
+      "50": "#f8fafc",
+      "100": "#f1f5f9",
+      "200": "#e2e8f0",
+      "300": "#cbd5e1",
+      "400": "#94a3b8",
+      "500": "#64748b",
+      "600": "#475569",
+      "700": "#334155",
+      "800": "#1e293b",
+      "900": "#0f172a"
+    },
+    "secondary": {
+      "50": "#fff1f2",
+      "100": "#ffe4e6",
+      "200": "#fecdd3",
+      "300": "#fda4af",
+      "400": "#fb7185",
+      "500": "#f43f5e",
+      "600": "#e11d48",
+      "700": "#be123c",
+      "800": "#9f1239",
+      "900": "#881337"
+    }
+  },
+  "currency": {
+    "code": "USD",
+    "locale": "en-US"
+  },
+  "shipping": {
+    "speeds": [
+      {
+        "id": "ground",
+        "label": "Ground",
+        "price": 6,
+        "days": "3-5 days"
+      },
+      {
+        "id": "express",
+        "label": "Express",
+        "price": 18,
+        "days": "1-2 days"
+      }
+    ],
+    "freeShippingThreshold": 75,
+    "freeShippingSpeeds": [
+      "ground"
+    ],
+    "deliveryEstimate": "3–5 business days"
+  },
+  "checkout": {
+    "giftWrapFee": 5,
+    "deliverySlots": [],
+    "paymentMethods": [
+      "card",
+      "cod"
+    ],
+    "cardMinimum": 1
+  },
+  "tax": {
+    "enabled": true,
+    "label": "Sales tax",
+    "mode": "exclusive",
+    "defaultRate": 8.625,
+    "shippingRate": 0,
+    "registrationLabel": "Seller permit",
+    "registrationNumber": "",
+    "splitByState": false,
+    "sellerState": ""
+  },
+  "invoice": {
+    "prefix": "TS-"
+  },
+  "features": {
+    "giftWrap": true,
+    "deliverySlots": false,
+    "flashSales": true,
+    "premiumMembership": false
+  },
+  "catalog": {
+    "optionSuggestions": [
+      "Size",
+      "Colour",
+      "Width"
+    ],
+    "attributeSuggestions": [
+      "Material",
+      "Fit",
+      "Care",
+      "Sole",
+      "Made in"
+    ],
+    "showUnit": false
+  },
+  "copy": {
+    "heroBadge": "New season",
+    "heroTitle": "Clothes and shoes for",
+    "heroHighlight": "every day",
+    "heroTitleEnd": "",
+    "heroSubtitle": "Comfortable basics and shoes in a full range of sizes.",
+    "socialProof": "",
+    "perk2Title": "Free returns",
+    "perk2Text": "Within 30 days",
+    "perk3Title": "Size help",
+    "perk3Text": "Chat with us before you buy",
+    "ctaTitle": "Get 10% off your first order",
+    "ctaText": "Create an account to track orders and save favourites.",
+    "footerAbout": "Thread & Sole designs everyday clothes and shoes that last.",
+    "newsletterPrompt": "New drops in your inbox",
+    "searchPlaceholder": "Search shoes, tees, jeans...",
+    "reviewPlaceholder": "How was the fit and quality?",
+    "welcomeEmail": "Use code WELCOME10 for 10% off your first order.",
+    "checkoutNote": "Free returns within 30 days. Ships in 1 business day.",
+    "stateLabel": "State",
+    "postalCodeLabel": "ZIP code"
+  },
+  "emails": {
+    "fromName": "Thread & Sole",
+    "replyTo": "hello@example.com",
+    "templates": {
+      "orderStatus": {
+        "statuses": [
+          "shipped",
+          "out_for_delivery",
+          "delivered",
+          "cancelled"
+        ]
+      }
+    }
+  },
+  "heroImages": [],
+  "featuredCategories": [
+    {
+      "name": "Shoes",
+      "emoji": "👟"
+    },
+    {
+      "name": "Tops",
+      "emoji": "👕"
+    },
+    {
+      "name": "Bottoms",
+      "emoji": "👖"
+    }
+  ]
+}

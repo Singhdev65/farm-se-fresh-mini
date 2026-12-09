@@ -3,6 +3,7 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const Counter = require("../models/Counter");
+const Cart = require("../models/Cart");
 const { quoteOrder, toMinorUnits, PricingError } = require("./pricingService");
 const { getStripe } = require("./stripeClient");
 const { getStore } = require("../config/store");
@@ -47,16 +48,44 @@ const sanitizeSlot = (slot) => {
 };
 
 // Decrement stock only where enough is left. Rolls back on any failure.
+// Take (or with sign +1, give back) stock for one variant. The update is
+// conditional on that array slot still holding the variant and enough stock, so
+// it is atomic; the slot is looked up first because positional $elemMatch
+// updates are not supported by every Mongo-compatible database.
+const moveVariantStock = async (item, sign) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const product = await Product.findById(item.product).select("variants._id").lean();
+    const i = product?.variants?.findIndex((v) => String(v._id) === String(item.variant)) ?? -1;
+    if (i === -1) return null;
+    const slot = `variants.${i}`;
+    const filter = { _id: item.product, [`${slot}._id`]: item.variant };
+    if (sign < 0) filter[`${slot}.stock`] = { $gte: item.quantity };
+    const updated = await Product.findOneAndUpdate(
+      filter,
+      { $inc: { [`${slot}.stock`]: sign * item.quantity, stock: sign * item.quantity } },
+      { returnDocument: "after" }
+    );
+    if (updated) return updated;
+    // Either stock ran out or the variants were reordered meanwhile; re-read to tell which.
+    const fresh = await Product.findById(item.product).select("variants").lean();
+    const v = fresh?.variants?.find((x) => String(x._id) === String(item.variant));
+    if (!v || (sign < 0 && v.stock < item.quantity)) return null;
+  }
+  return null;
+};
+
 const reserveStock = async (items) => {
   const reserved = [];
   try {
     for (const item of items) {
-      const updated = await Product.findOneAndUpdate(
-        { _id: item.product, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
-        { returnDocument: "after" }
-      );
-      if (!updated) throw new PricingError(`Insufficient stock for ${item.name}`, 409);
+      const updated = item.variant
+        ? await moveVariantStock(item, -1)
+        : await Product.findOneAndUpdate(
+            { _id: item.product, stock: { $gte: item.quantity } },
+            { $inc: { stock: -item.quantity } },
+            { returnDocument: "after" }
+          );
+      if (!updated) throw new PricingError(`Insufficient stock for ${item.name}${item.variantLabel ? ` (${item.variantLabel})` : ""}`, 409);
       reserved.push(item);
     }
   } catch (err) {
@@ -67,17 +96,24 @@ const reserveStock = async (items) => {
 
 const releaseStock = (items) =>
   Promise.all(
-    items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity } }))
+    items.map((i) => (i.variant ? moveVariantStock(i, +1) : Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity } })))
   );
 
 // Atomically consume one use of a coupon.
 const claimCoupon = async (code) => {
   if (!code) return;
-  const claimed = await Coupon.findOneAndUpdate(
-    { code, isActive: true, $expr: { $lt: ["$usedCount", "$usageLimit"] } },
-    { $inc: { usedCount: 1 } }
-  );
-  if (!claimed) throw new PricingError("Coupon usage limit reached");
+  // Compare-and-increment on the count we read, retried on a race. Same effect as
+  // $expr: usedCount < usageLimit, which not every Mongo-compatible database supports.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const coupon = await Coupon.findOne({ code, isActive: true }).select("usedCount usageLimit").lean();
+    if (!coupon || coupon.usedCount >= coupon.usageLimit) break;
+    const claimed = await Coupon.findOneAndUpdate(
+      { _id: coupon._id, isActive: true, usedCount: coupon.usedCount },
+      { $inc: { usedCount: 1 } }
+    );
+    if (claimed) return;
+  }
+  throw new PricingError("Coupon usage limit reached");
 };
 
 const releaseCoupon = (code) =>
@@ -123,6 +159,19 @@ const createPaymentIntent = async ({ user, body }) => {
   return { clientSecret: pi.client_secret, paymentIntentId: pi.id, amount: quote.totalPrice, quote };
 };
 
+// Take the ordered lines out of the customer's saved cart. Never fails the order.
+const clearOrderedFromCart = async (userId, items) => {
+  try {
+    const cart = await Cart.findOne({ userId: String(userId) });
+    if (!cart) return;
+    const ordered = new Set(items.map((i) => `${i.product}:${i.variant || ""}`));
+    cart.items = cart.items.filter((line) => !ordered.has(`${line.product}:${line.variant || ""}`));
+    await cart.save();
+  } catch (err) {
+    console.error("Could not clear the cart after an order:", err.message);
+  }
+};
+
 const placeOrder = async ({ user, body }) => {
   const paymentMethod = body.paymentMethod;
   if (!getStore().checkout.paymentMethods.includes(paymentMethod)) throw new PricingError("Invalid payment method");
@@ -152,7 +201,7 @@ const placeOrder = async ({ user, body }) => {
     try {
       // Taken last, just before saving, so a failed order rarely leaves a gap.
       const invoiceNumber = `${getStore().invoice.prefix}${String(await Counter.next("invoice")).padStart(6, "0")}`;
-      return await Order.create({
+      const order = await Order.create({
         invoiceNumber,
         user: user._id,
         orderId: generateOrderId(),
@@ -175,6 +224,8 @@ const placeOrder = async ({ user, body }) => {
         status: isCard ? "confirmed" : "pending",
         inventoryReserved: true,
       });
+      await clearOrderedFromCart(user._id, quote.items);
+      return order;
     } catch (err) {
       await Promise.all([releaseStock(quote.items), releaseCoupon(quote.couponCode)]);
       throw err;

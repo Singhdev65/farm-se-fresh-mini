@@ -166,7 +166,6 @@ export default function ProfilePage() {
     <div className="bg-gray-50 min-h-screen pb-20">
       {/* Profile Header */}
       <div className="bg-gradient-to-r from-primary-900 to-primary-800 text-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/leaf.png')]"></div>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 relative z-10">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="relative group">
@@ -184,7 +183,7 @@ export default function ProfilePage() {
             </div>
             <div className="text-center md:text-left flex-1">
               <div className="flex flex-col md:flex-row items-center gap-3">
-                <h1 className="text-3xl font-display font-bold">{user.name}</h1>
+                <h1 className="text-3xl font-display font-bold text-white">{user.name}</h1>
                 {site.features.premiumMembership && user.isPremium && (
                   <span className="bg-amber-100 text-amber-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1 border border-amber-200">
                     <Zap className="h-3 w-3 fill-amber-500" /> Premium Member
@@ -211,7 +210,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-8 relative z-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 relative z-20">
         <div className="grid lg:grid-cols-4 gap-8">
           {/* Sidebar Nav */}
           <aside className="lg:col-span-1 border-gray-100">
@@ -279,7 +278,7 @@ export default function ProfilePage() {
                             <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total</p><p className="text-sm font-semibold text-gray-700">{price(o.totalPrice, o.currency)}</p></div>
                             <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Ship To</p><p className="text-sm font-semibold text-primary-700 hover:underline cursor-pointer">{o.shippingAddress?.name}</p></div>
                           </div>
-                          <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider text-right">Order # {o._id.slice(-8)}</p><Link to={`/order/${o._id}`} className="text-xs font-semibold text-primary-700 hover:text-primary-900 block text-right mt-1">View Details</Link></div>
+                          <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider text-right">Order # {o.orderId || o._id.slice(-8)}</p><Link to={`/order/${o._id}`} className="text-xs font-semibold text-primary-700 hover:text-primary-900 block text-right mt-1">View Details</Link></div>
                         </div>
                         <div className="p-6">
                           <div className="flex flex-col md:flex-row gap-6">
@@ -485,13 +484,13 @@ export default function ProfilePage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">Phone</label><input type="tel" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.phone} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, phone: e.target.value } }))} required /></div>
-                          <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">PIN Code</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.pincode} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, pincode: e.target.value } }))} required /></div>
+                          <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">{site.copy.postalCodeLabel || "PIN code"}</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.pincode} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, pincode: e.target.value } }))} required /></div>
                         </div>
                         <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">Address Line 1</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.addressLine1} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, addressLine1: e.target.value } }))} required /></div>
                         <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">Address Line 2 (Optional)</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.addressLine2} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, addressLine2: e.target.value } }))} /></div>
                         <div className="grid grid-cols-2 gap-4">
                           <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">City</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.city} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, city: e.target.value } }))} required /></div>
-                          <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">State</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.state} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, state: e.target.value } }))} required /></div>
+                          <div><label className="text-xs font-bold text-gray-400 block mb-1.5 uppercase">{site.copy.stateLabel || "State"}</label><input type="text" className="w-full px-4 py-2 bg-gray-50 border rounded-xl outline-none" value={addrForm.data.state} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, state: e.target.value } }))} required /></div>
                         </div>
                         <label className="flex items-center gap-3 py-2 cursor-pointer"><input type="checkbox" checked={addrForm.data.isDefault} onChange={(e) => setAddrForm(p => ({ ...p, data: { ...p.data, isDefault: e.target.checked } }))} className="w-5 h-5 accent-primary-700" /><span className="text-sm font-medium text-gray-600">Set as default delivery address</span></label>
                         <div className="flex gap-4 pt-4"><button type="submit" className="flex-1 py-3 bg-primary-700 text-white font-bold rounded-2xl">Save Address</button><button type="button" onClick={() => setAddrForm({ ...addrForm, open: false })} className="flex-1 py-3 border border-gray-200 text-gray-600 font-bold rounded-2xl">Cancel</button></div>

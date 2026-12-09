@@ -1,0 +1,48 @@
+erDiagram
+  USER ||--o{ ORDER : places
+  USER ||--o| CART : has
+  USER ||--o{ ADDRESS : saves
+  CATEGORY ||--o{ PRODUCT : groups
+  PRODUCT ||--o{ VARIANT : "has (size, colour...)"
+  PRODUCT ||--o{ ATTRIBUTE : "details (author, material...)"
+  CART ||--o{ CART_LINE : contains
+  CART_LINE }o--|| PRODUCT : product
+  CART_LINE }o--o| VARIANT : variant
+  ORDER ||--o{ ORDER_ITEM : contains
+  ORDER_ITEM }o--|| PRODUCT : product
+  COUPON |o--o{ ORDER : "applied to"
+  PRODUCT {
+    string sku
+    string name
+    number price
+    string category
+    number stock "variant total when it has options"
+    array options "name + values, up to 3"
+    number taxRate
+    string hsnCode
+    bool archived
+  }
+  VARIANT {
+    objectId _id
+    array options "one value per option"
+    string sku
+    number price "optional override"
+    number stock
+    string image
+  }
+  ORDER_ITEM {
+    string name
+    string variantLabel "8 / Black"
+    string sku
+    number price "server price at order time"
+    number quantity
+    number taxAmount
+  }
+  ORDER {
+    string orderId
+    string invoiceNumber "INV-000123"
+    string status
+    string paymentStatus
+    number totalPrice
+    object tax "breakdown at order time"
+  }

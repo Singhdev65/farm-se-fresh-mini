@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Heart, Trash2, ShoppingCart, ArrowRight, Star } from "lucide-react";
 import { useSelector, useDispatch } from "react-redux";
 import { toggleWishlist } from "../store/slices/wishlistSlice";
@@ -9,11 +9,15 @@ import { usePrice } from "../site/context";
 export default function WishlistPage() {
   const price = usePrice();
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { items: wishlist } = useSelector((state) => state.wishlist);
 
-  const handleAddToCart = (product) => {
-    dispatch(addToCart(product));
-    toast.success(`${product.name} added to cart!`);
+  const handleAddToCart = async (product) => {
+    // Products with sizes or colours need a choice first.
+    if (product.variants?.length) return navigate(`/product/${product._id}`);
+    const result = await dispatch(addToCart(product));
+    if (addToCart.fulfilled.match(result)) toast.success(`${product.name} added to cart!`);
+    else toast.error(result.payload || "Could not add to cart");
   };
 
   return (

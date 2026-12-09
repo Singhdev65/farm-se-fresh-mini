@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Mail, Leaf, AlertCircle, CheckCircle } from "lucide-react";
+import { ArrowLeft, Mail, AlertCircle, CheckCircle } from "lucide-react";
+import BrandMark from "../components/app/BrandMark";
 import { useDispatch } from "react-redux";
 import { forgotPassword } from "../store/slices/authSlice";
 
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
         <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
           <div className="bg-gradient-to-br from-primary-800 to-primary-700 px-8 py-10 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-white/10 rounded-2xl mb-4">
-              <Leaf className="h-8 w-8 text-white" />
+              <BrandMark />
             </div>
             <h1 className="text-2xl font-display font-bold text-white">Forgot Password?</h1>
             <p className="text-primary-200 text-sm mt-1">No worries! We'll send you reset instructions.</p>

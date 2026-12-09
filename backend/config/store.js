@@ -105,8 +105,17 @@ const DEFAULTS = {
       "From our farms directly to your table. We deliver the freshest organic produce, dairy, and groceries with a commitment to quality and sustainability.",
     newsletterPrompt: "Get seasonal offers in your inbox",
     searchPlaceholder: "Search fresh produce...",
+    reviewPlaceholder: "How was the freshness?",
+    stateLabel: "State",
+    postalCodeLabel: "PIN code",
     welcomeEmail: "Explore our fresh organic produce and get 15% off your first order!",
     checkoutNote: "Your produce is harvested fresh only after payment. Delivered within your selected slot.",
+  },
+  // How products are described. Suggestions appear in the admin product form.
+  catalog: {
+    optionSuggestions: ["Weight", "Pack size"], // e.g. ["Size", "Colour"] for clothes and shoes
+    attributeSuggestions: ["Origin", "Shelf life", "Storage"], // e.g. ["Author", "ISBN", "Publisher"] for books
+    showUnit: true, // show the "unit" field (1 kg, 250 g) next to prices
   },
   // Customer emails. Text may use {{placeholders}}: every email has {{storeName}},
   // {{shortName}}, {{supportEmail}} and {{name}} (the customer's name, when known);
@@ -249,6 +258,11 @@ const schema = z.object({
     premiumMembership: z.boolean(),
   }),
   copy: z.record(z.string(), z.string().max(500)),
+  catalog: z.object({
+    optionSuggestions: z.array(z.string().min(1).max(30)).max(20),
+    attributeSuggestions: z.array(z.string().min(1).max(40)).max(30),
+    showUnit: z.boolean(),
+  }),
   emails: z.object({
     fromName: z.string().max(80),
     replyTo: z.union([z.literal(""), z.string().email()]),
@@ -373,6 +387,7 @@ const publicStore = (store = current) => ({
     registrationLabel: store.tax.registrationLabel,
     registrationNumber: store.tax.registrationNumber,
   },
+  catalog: store.catalog,
   copy: store.copy,
   heroImages: store.heroImages,
   featuredCategories: store.featuredCategories,

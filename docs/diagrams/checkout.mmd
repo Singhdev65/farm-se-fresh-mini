@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  actor U as Customer
+  participant W as Web app
+  participant A as API
+  participant D as MongoDB
+  participant S as Stripe
+  participant E as Email provider
+  U->>W: Choose size / colour, add to cart
+  W->>A: POST /cart {productId, variantId}
+  A->>D: check product and variant, save cart line
+  U->>W: Checkout (address, delivery, coupon)
+  W->>A: POST /orders/quote {items, couponCode, shippingState}
+  A->>D: load live prices, stock, coupon
+  A-->>W: subtotal, shipping, discount, tax, total
+  opt Card payment
+    W->>A: POST /payment/create-intent
+    A->>S: PaymentIntent for the quoted total
+    W->>S: confirm card (Stripe Elements)
+  end
+  W->>A: POST /orders
+  A->>A: re-price on the server, verify the payment amount
+  A->>D: reserve stock per variant (atomic), claim coupon, next invoice number
+  A->>D: save order, clear ordered cart lines
+  A->>E: order confirmation email
+  A-->>W: order with invoice number
+  Note over A,D: Any failure releases stock and the coupon, and refunds a card payment

@@ -100,6 +100,8 @@ export default function Settings() {
                 ? `${site.tax.label} ${site.tax.mode === "inclusive" ? "included in prices" : "added at checkout"}, default ${site.tax.defaultRate}%${site.tax.registrationNumber ? ` · ${site.tax.registrationLabel} ${site.tax.registrationNumber}` : ""}`
                 : "Off"}
             </Row>
+            <Row label="Product options">{site.catalog.optionSuggestions.join(", ") || "None suggested"}</Row>
+            <Row label="Product details">{site.catalog.attributeSuggestions.join(", ") || "None suggested"}</Row>
             <Row label="Features">
               {Object.entries(site.features).map(([k, on]) => (
                 <span key={k} className="mr-1"><Badge color={on ? "green" : "gray"}>{k.replace(/([A-Z])/g, " $1").toLowerCase()}: {on ? "on" : "off"}</Badge></span>

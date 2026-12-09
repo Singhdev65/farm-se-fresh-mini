@@ -58,7 +58,7 @@ export default function CartPage() {
           {/* Cart Items */}
           <div className="flex-1 space-y-4">
             {cartItems.map((item) => (
-              <div key={item._id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex gap-4 hover:shadow-md transition-shadow animate-fade-in">
+              <div key={item.key} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex gap-4 hover:shadow-md transition-shadow animate-fade-in">
                 <Link to={`/product/${item._id}`} className="flex-shrink-0">
                   <img src={item.image} alt={item.name} className="w-24 h-24 object-cover rounded-xl" />
                 </Link>
@@ -69,10 +69,13 @@ export default function CartPage() {
                       <Link to={`/product/${item._id}`}>
                         <h3 className="font-semibold text-gray-900 hover:text-primary-700 transition-colors">{item.name}</h3>
                       </Link>
-                      <p className="text-sm text-gray-400">{price(item.price)}{item.unit ? `/${item.unit}` : ""}</p>
+                      {item.variantLabel && <p className="text-sm text-gray-600">{item.variantLabel}</p>}
+                      <p className="text-sm text-gray-400">{price(item.price)}{site.catalog.showUnit && item.unit ? `/${item.unit}` : ""}</p>
+                      {item.unavailable && <p className="text-xs text-red-600 font-semibold">This option is no longer available. Remove it to check out.</p>}
+                      {!item.unavailable && item.stock < item.quantity && <p className="text-xs text-red-600 font-semibold">Only {item.stock} left</p>}
                     </div>
                     <button
-                      onClick={() => dispatch(removeItem(item._id))}
+                      onClick={() => dispatch(removeItem(item.key))}
                       className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0"
                       aria-label="Remove item"
                     >
@@ -81,11 +84,11 @@ export default function CartPage() {
                   </div>
                   <div className="flex items-center justify-between mt-3">
                     <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5">
-                      <button onClick={() => dispatch(updateQuantity({ productId: item._id, amount: -1 }))} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary-100 text-gray-600 hover:text-primary-700 transition-colors">
+                      <button onClick={() => dispatch(updateQuantity({ key: item.key, amount: -1 }))} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary-100 text-gray-600 hover:text-primary-700 transition-colors">
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="w-6 text-center font-semibold text-sm">{item.quantity}</span>
-                      <button onClick={() => dispatch(updateQuantity({ productId: item._id, amount: 1 }))} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary-100 text-gray-600 hover:text-primary-700 transition-colors">
+                      <button onClick={() => dispatch(updateQuantity({ key: item.key, amount: 1 }))} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary-100 text-gray-600 hover:text-primary-700 transition-colors">
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>

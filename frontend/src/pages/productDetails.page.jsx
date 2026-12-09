@@ -1,11 +1,11 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { fetchProductById, fetchRelatedProducts, submitProductReview, clearProduct } from "../store/slices/productSlice";
-import { addToCart, updateQuantity } from "../store/slices/cartSlice";
+import { addToCart, updateQuantity, lineKey, priceFor } from "../store/slices/cartSlice";
 import { toggleWishlist } from "../store/slices/wishlistSlice";
 import { useEffect, useState } from "react";
 import ProductCard from "../components/product";
-import { Star, Plus, Minus, ShoppingCart, ArrowLeft, Truck, ShieldCheck, Leaf, ChevronRight, Heart, MessageSquare, Send, Clock, BadgeCheck, Image as ImageIcon, Video, StarHalf } from "lucide-react";
+import { Star, Plus, Minus, ShoppingCart, ArrowLeft, Truck, ShieldCheck, ChevronRight, Heart, MessageSquare, Send, Clock, BadgeCheck, Image as ImageIcon, Video, StarHalf } from "lucide-react";
 import toast from "react-hot-toast";
 import { usePrice, useSite } from "../site/context";
 
@@ -51,10 +51,13 @@ export default function ProductDetail() {
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "", media: [] });
   const [mediaInput, setMediaInput] = useState("");
   const [activeImage, setActiveImage] = useState(null);
+  // Chosen option values, e.g. { Size: "8", Colour: "Black" }.
+  const [selection, setSelection] = useState({});
 
   useEffect(() => {
     dispatch(fetchProductById(id));
     setActiveImage(null);
+    setSelection({});
     window.scrollTo(0, 0);
     return () => {
       dispatch(clearProduct());
@@ -67,10 +70,31 @@ export default function ProductDetail() {
     }
   }, [dispatch, product?.category, id]);
 
-  const inCart = cartItems.find((item) => item._id === product?._id);
+  const options = product?.options || [];
+  const variants = product?.variants || [];
+  const hasOptions = variants.length > 0;
+  // Options with a single value count as chosen.
+  const chosen = (name) => selection[name] ?? options.find((o) => o.name === name && o.values.length === 1)?.values[0];
+  const selectedVariant = hasOptions ? variants.find((v) => v.options.every((val, i) => chosen(options[i].name) === val)) : null;
+  const missing = options.filter((o) => !chosen(o.name)).map((o) => o.name.toLowerCase());
+  // Is there stock for this value, given what else is chosen?
+  const valueAvailable = (index, value) =>
+    variants.some((v) => v.stock > 0 && v.options[index] === value && v.options.every((val, i) => i === index || !chosen(options[i].name) || chosen(options[i].name) === val));
+  const stock = hasOptions ? (selectedVariant ? selectedVariant.stock : product?.stock) : product?.stock;
+
+  const inCart = (!hasOptions || selectedVariant) && cartItems.find((item) => item.key === lineKey(product?._id, selectedVariant?._id));
   const isWishlisted = wishlist.some((p) => p._id === product?._id);
   const isFlashSale = product?.flashSale?.isActive && new Date() < new Date(product?.flashSale?.endTime);
-  const displayPrice = isFlashSale ? product.flashSale.discountPrice : product?.price;
+  const variantPrices = variants.map((v) => priceFor(product, v));
+  const displayPrice = product ? (selectedVariant || !hasOptions ? priceFor(product, selectedVariant) : Math.min(...variantPrices)) : 0;
+  const showFrom = hasOptions && !selectedVariant && new Set(variantPrices).size > 1;
+
+  const add = async () => {
+    if (!user) { navigate("/login"); toast.error("Please login first"); return; }
+    const result = await dispatch(addToCart({ product, variantId: selectedVariant?._id }));
+    if (addToCart.fulfilled.match(result)) toast.success("Added to cart");
+    else toast.error(result.payload || "Could not add to cart");
+  };
 
   const handleWishlist = async () => {
     if (!user) { navigate("/login"); toast.error("Please login first"); return; }
@@ -147,7 +171,7 @@ export default function ProductDetail() {
           {/* Image Section */}
           <div className="relative group">
             <div className="aspect-square rounded-2xl overflow-hidden bg-gray-50 border border-gray-100">
-              <img src={activeImage || product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+              <img src={activeImage || selectedVariant?.image || product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
             </div>
             {product.images?.length > 0 && (
               <div className="flex gap-3 mt-4 overflow-x-auto">
@@ -176,21 +200,25 @@ export default function ProductDetail() {
           <div className="flex flex-col">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-primary-600 uppercase tracking-[0.2em]">{product.category}</span>
-              <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${product.stock > 0 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                {product.stock > 0 ? `In Stock (${product.stock} available)` : "Out of Stock"}
+              <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${stock > 0 ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                {stock > 0 ? (stock <= 5 ? `Only ${stock} left` : "In stock") : "Out of stock"}
               </span>
             </div>
             <h1 className="text-4xl font-display font-bold text-gray-900 mb-3">{product.name}</h1>
 
+            {product.numReviews > 0 ? (
             <div className="flex items-center gap-4 mb-4">
               <div className="flex items-center gap-1 bg-secondary-50 px-2 py-1 rounded-lg">
                 {[...Array(5)].map((_, i) => (
                   <Star key={i} className={`h-4 w-4 ${i < Math.round(product.rating) ? "fill-secondary-500 text-secondary-500" : "fill-gray-200 text-gray-200"}`} />
                 ))}
-                <span className="text-sm font-bold text-secondary-700 ml-1">{product.rating.toFixed(1)}</span>
+                <span className="text-sm font-bold text-secondary-700 ml-1">{(product.rating || 0).toFixed(1)}</span>
               </div>
-              <span className="text-sm text-gray-400 border-l border-gray-200 pl-4 font-medium">{product.numReviews} Global Ratings</span>
+              <span className="text-sm text-gray-400 border-l border-gray-200 pl-4 font-medium">{product.numReviews} {product.numReviews === 1 ? "rating" : "ratings"}</span>
             </div>
+            ) : (
+              <p className="text-sm text-gray-400 mb-4">No reviews yet</p>
+            )}
 
             {isFlashSale && (
               <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-6 flex items-center justify-between">
@@ -206,22 +234,63 @@ export default function ProductDetail() {
             )}
 
             <div className="flex items-baseline gap-2 mb-8">
+              {showFrom && <span className="text-gray-400 text-xl font-medium">From</span>}
               <span className={`text-5xl font-display font-bold ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>{price(displayPrice)}</span>
-              <span className="text-gray-400 text-xl font-medium">/{product.unit}</span>
+              {site.catalog.showUnit && product.unit && <span className="text-gray-400 text-xl font-medium">/{product.unit}</span>}
               {isFlashSale && <span className="text-lg text-gray-400 line-through ml-2">{price(product.price)}</span>}
               {!isFlashSale && product.discount > 0 && (
                 <span className="text-lg text-gray-400 line-through ml-2">{price((product.price / (1 - product.discount/100)))}</span>
               )}
             </div>
 
-            <p className="text-gray-600 leading-relaxed mb-8 text-lg">
+            {options.map((o, index) => (
+              <div key={o.name} className="mb-5">
+                <p className="text-sm font-semibold text-gray-700 mb-2">
+                  {o.name}{chosen(o.name) ? <span className="font-normal text-gray-500">: {chosen(o.name)}</span> : null}
+                </p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={o.name}>
+                  {o.values.map((value) => {
+                    const active = chosen(o.name) === value;
+                    const available = valueAvailable(index, value);
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => { setSelection((sel) => ({ ...sel, [o.name]: value })); setActiveImage(null); }}
+                        className={`min-w-[3rem] px-4 py-2 rounded-xl border-2 text-sm font-semibold transition-all ${active ? "border-primary-700 bg-primary-50 text-primary-800" : "border-gray-200 text-gray-700 hover:border-gray-300"} ${available ? "" : "opacity-40 line-through"}`}
+                      >
+                        {value}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <p className="text-gray-600 leading-relaxed mb-8 text-lg whitespace-pre-line">
               {product.description}
             </p>
+
+            {(product.brand || product.attributes?.length > 0) && (
+              <div className="mb-8">
+                <h2 className="text-sm font-semibold text-gray-900 mb-2">Details</h2>
+                <dl className="divide-y divide-gray-100 border border-gray-100 rounded-2xl overflow-hidden text-sm">
+                  {[...(product.brand ? [{ name: "Brand", value: product.brand }] : []), ...(product.attributes || [])].map((a) => (
+                    <div key={a.name} className="grid grid-cols-3 gap-4 px-4 py-2.5 bg-white">
+                      <dt className="text-gray-500">{a.name}</dt>
+                      <dd className="col-span-2 text-gray-900">{a.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-4 mb-8">
               {[
                 { icon: Truck, label: premium ? "Free Premium Shipping" : defaultSpeed?.label || "Delivery", sub: defaultSpeed?.days || "", color: premium ? "text-amber-600" : "text-primary-700" },
-                site.copy.perk2Title && { icon: Leaf, label: site.copy.perk2Title, sub: site.copy.perk2Text || "", color: "text-primary-700" },
+                site.copy.perk2Title && { icon: BadgeCheck, label: site.copy.perk2Title, sub: site.copy.perk2Text || "", color: "text-primary-700" },
                 { icon: ShieldCheck, label: "Verified Review", sub: "Real Buyers", color: "text-primary-700" },
               ].filter(Boolean).map(({ icon: Icon, label, sub, color }) => (
                 <div key={label} className="p-4 bg-gray-50 rounded-2xl border border-gray-100 text-center">
@@ -236,11 +305,11 @@ export default function ProductDetail() {
               {inCart ? (
                 <>
                   <div className="flex items-center gap-4 bg-primary-50 rounded-2xl px-6 py-2 border border-primary-100">
-                    <button onClick={() => dispatch(updateQuantity({ productId: product._id, amount: -1 }))} className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-white active:scale-90 transition-all">
+                    <button onClick={() => dispatch(updateQuantity({ key: inCart.key, amount: -1 }))} className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-white active:scale-90 transition-all">
                       <Minus className="h-5 w-5 text-primary-700" />
                     </button>
                     <span className="text-2xl font-display font-bold text-primary-700 min-w-[40px] text-center">{inCart.quantity}</span>
-                    <button onClick={() => dispatch(updateQuantity({ productId: product._id, amount: 1 }))} className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-white active:scale-90 transition-all">
+                    <button onClick={() => dispatch(updateQuantity({ key: inCart.key, amount: 1 }))} className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-white active:scale-90 transition-all">
                       <Plus className="h-5 w-5 text-primary-700" />
                     </button>
                   </div>
@@ -249,9 +318,9 @@ export default function ProductDetail() {
                   </button>
                 </>
               ) : (
-                <button onClick={() => { dispatch(addToCart({...product, price: displayPrice})); toast.success("Added to cart"); }} disabled={product.stock <= 0}
+                <button onClick={add} disabled={stock <= 0 || (hasOptions && !selectedVariant)}
                   className={`flex-1 py-5 ${isFlashSale ? "bg-orange-600 hover:bg-orange-700" : "bg-primary-700 hover:bg-primary-600"} disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold text-xl rounded-2xl transition-all shadow-xl flex items-center justify-center gap-4`}>
-                  <ShoppingCart className="h-6 w-6" /> {product.stock > 0 ? "Add to Cart" : "Out of Stock"}
+                  <ShoppingCart className="h-6 w-6" /> {hasOptions && !selectedVariant ? `Choose ${missing.join(" and ") || "an option"}` : stock > 0 ? "Add to Cart" : "Out of Stock"}
                 </button>
               )}
             </div>
@@ -303,7 +372,7 @@ export default function ProductDetail() {
                 </div>
                 <div>
                   <label className="block text-[9px] font-bold uppercase tracking-widest text-primary-300 mb-2">Comment</label>
-                  <textarea placeholder="How was the freshness?" rows={3} required value={reviewForm.comment} onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                  <textarea placeholder={site.copy.reviewPlaceholder || "What did you think of this product?"} rows={3} required value={reviewForm.comment} onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
                     className="w-full bg-white/10 border border-white/20 rounded-2xl p-4 text-sm focus:bg-white focus:text-gray-900 focus:outline-none placeholder:text-primary-400 transition-all resize-none" />
                 </div>
                 <div>
@@ -382,7 +451,7 @@ export default function ProductDetail() {
           <section className="border-t border-gray-100 pt-16">
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-3xl font-display font-bold text-gray-900">Similar Products</h2>
-              <Link to="/products" className="text-primary-700 font-bold text-sm hover:underline flex items-center gap-1">View Full Orchard <ChevronRight className="h-4 w-4" /></Link>
+              <Link to="/products" className="text-primary-700 font-bold text-sm hover:underline flex items-center gap-1">View all <ChevronRight className="h-4 w-4" /></Link>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
               {related.map((p) => <ProductCard key={p._id} product={p} />)}

@@ -149,7 +149,7 @@ function CheckoutContent() {
   // The server prices the order; this page shows its quote instead of doing its own maths.
   const [quote, setQuote] = useState(null);
   const quoteKey = JSON.stringify({
-    items: cartItems.map((i) => ({ product: i._id, quantity: i.quantity })),
+    items: cartItems.map((i) => ({ product: i._id, variant: i.variantId || undefined, quantity: i.quantity })),
     shippingSpeed: speed,
     giftOptions: { isGift: gift.isGift },
     couponCode: appliedCoupon || undefined,
@@ -197,7 +197,7 @@ function CheckoutContent() {
 
       // Prices are computed on the server; send only what was chosen.
       const pricingInput = {
-        items: cartItems.map(i => ({ product: i._id, quantity: i.quantity })),
+        items: cartItems.map((i) => ({ product: i._id, variant: i.variantId || undefined, quantity: i.quantity })),
         shippingSpeed: speed,
         giftOptions: gift,
         couponCode: appliedCoupon || undefined,
@@ -315,11 +315,15 @@ function CheckoutContent() {
                           className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-4 focus:bg-white focus:border-primary-500 transition-all focus:outline-none resize-none" />
                       </div>
                       <div className="col-span-1">
-                        <input required placeholder="City" value={manualAddress.city} onChange={e => setManualAddress({...manualAddress, city: e.target.value})}
+                        <input required placeholder="City" aria-label="City" value={manualAddress.city} onChange={e => setManualAddress({...manualAddress, city: e.target.value})}
                           className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-4 focus:bg-white focus:border-primary-500 transition-all focus:outline-none" />
                       </div>
                       <div className="col-span-1">
-                        <input required placeholder="PIN Code" value={manualAddress.pincode} onChange={e => setManualAddress({...manualAddress, pincode: e.target.value})}
+                        <input required placeholder={site.copy.stateLabel || "State"} aria-label={site.copy.stateLabel || "State"} value={manualAddress.state} onChange={e => setManualAddress({...manualAddress, state: e.target.value})}
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-4 focus:bg-white focus:border-primary-500 transition-all focus:outline-none" />
+                      </div>
+                      <div className="col-span-1">
+                        <input required placeholder={site.copy.postalCodeLabel || "PIN code"} aria-label={site.copy.postalCodeLabel || "PIN code"} value={manualAddress.pincode} onChange={e => setManualAddress({...manualAddress, pincode: e.target.value})}
                           className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-4 focus:bg-white focus:border-primary-500 transition-all focus:outline-none" />
                       </div>
                     </div>
@@ -486,9 +490,9 @@ function CheckoutContent() {
 
                 <div className="space-y-4 mb-6">
                   {cartItems.map(i => (
-                    <div key={i._id} className="flex gap-4 text-xs">
-                      <img src={i.image} className="w-10 h-10 rounded-xl object-cover shrink-0" />
-                      <div className="flex-1 truncate"><p className="font-bold">{i.name}</p><p className="text-gray-400">Qty: {i.quantity}</p></div>
+                    <div key={i.key} className="flex gap-4 text-xs">
+                      <img src={i.image} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                      <div className="flex-1 truncate"><p className="font-bold">{i.name}</p><p className="text-gray-400">{i.variantLabel ? `${i.variantLabel} · ` : ""}Qty: {i.quantity}</p></div>
                       <p className="font-bold">{price((i.price * i.quantity))}</p>
                     </div>
                   ))}

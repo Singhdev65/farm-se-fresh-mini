@@ -16,6 +16,7 @@ export const FALLBACK_SITE = {
   shipping: { speeds: [], freeShippingThreshold: null, freeShippingSpeeds: [], deliveryEstimate: "" },
   checkout: { giftWrapFee: 0, deliverySlots: [], paymentMethods: ["cod"], cardMinimum: 0 },
   features: { giftWrap: false, deliverySlots: false, flashSales: false, premiumMembership: false },
+  catalog: { optionSuggestions: [], attributeSuggestions: [], showUnit: false },
   tax: { enabled: false, label: "Tax", mode: "inclusive", defaultRate: 0, registrationLabel: "", registrationNumber: "" },
   copy: {},
   heroImages: [],

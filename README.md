@@ -1,6 +1,10 @@
 # Farm-se-Fresh 🌿
 
-A full online store (catalog, cart, checkout, payments, accounts) that can be rebranded for any vendor from one config file. See [Setting up a store for a new vendor](#setting-up-a-store-for-a-new-vendor).
+A full online store (catalog, cart, checkout, payments, accounts) that can be rebranded for any vendor from one config file, and can sell any physical product: groceries, books, shoes, clothes, electronics. Products can have options such as size and colour, each combination with its own stock, price, SKU and image.
+
+**Docs:** [Vendor onboarding guide](docs/VENDOR_GUIDE.md) (taking a new client live) · [Architecture](docs/ARCHITECTURE.md) (how it works, with diagrams) · ready-made stores in [`examples/`](examples) (bookstore, fashion).
+
+![Architecture](docs/images/architecture.png)
 
 Farm-se-Fresh is an organic grocery shop. The frontend uses React 19, Vite, Redux Toolkit and Tailwind. The backend uses Express 5 and MongoDB (Mongoose). Card payments go through Stripe, and sign-in supports password, email OTP, Google and TOTP two-factor.
 
@@ -11,7 +15,10 @@ backend/    Express API
   index.js      validates config, connects to MongoDB, starts the server
   config/       env validation, logger
   services/     pricing, orders/payments, auth helpers, email, Stripe
+  scripts/      seed, set-admin, e2e (end-to-end run against a scratch database)
   test/         node:test unit and HTTP tests (no database needed)
+docs/       architecture, vendor guide, diagrams
+examples/   bookstore and fashion store configs with sample catalogs
 ```
 
 ## Run locally
@@ -33,7 +40,7 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
 
-Tests: `cd backend && npm test`.
+Tests: `cd backend && npm test`. End-to-end run against a real database (it is dropped, so its name must contain `e2e` or `test`): `MONGO_URI=mongodb://localhost:27017/shop_e2e npm run e2e`. Add `STORE_CONFIG_PATH` and `CATALOG_CSV` to run it with a vendor's config and catalog.
 
 ### Or with Docker
 
@@ -83,6 +90,7 @@ Never put secret keys in `VITE_*` variables. Everything in them is visible in th
 Each vendor gets their own deployment (database, API and web app). Everything that differs between vendors lives in one file, so the code stays the same for all of them.
 
 1. Copy `backend/store.config.example.json` to `backend/store.config.json` (or anywhere, and point `STORE_CONFIG_PATH` at it).
+   Or start from `examples/bookstore/store.config.json` or `examples/fashion/store.config.json`.
 2. Edit it. Any key you leave out keeps the default, which is the original Farm-se-Fresh store. It covers:
    - **Brand:** `name`, `shortName`, `tagline`, `description`, `logoUrl` (or `logoEmoji`), `contact`, `social` links, and `legal` (seller name and address on invoices).
    - **Colours:** `theme.primary` and `theme.secondary`, each a full `50` to `900` palette of `#rrggbb` values. [Tailwind's palettes](https://tailwindcss.com/docs/colors) or any palette generator work.
@@ -91,7 +99,8 @@ Each vendor gets their own deployment (database, API and web app). Everything th
    - **Checkout:** `checkout.paymentMethods` (`card`, `upi`, `cod`), `giftWrapFee`, `deliverySlots`, `cardMinimum`.
    - **Tax:** `tax` and `invoice`. See [Tax and invoices](#tax-and-invoices).
    - **Features:** turn `giftWrap`, `deliverySlots`, `flashSales` and `premiumMembership` on or off.
-   - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder), `heroImages`, `featuredCategories`.
+   - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder, review placeholder, and `stateLabel`/`postalCodeLabel` for the address form), `heroImages`, `featuredCategories`.
+   - **Products:** `catalog.optionSuggestions` and `catalog.attributeSuggestions` (names offered in the product form, such as Size and Colour or Author and ISBN) and `catalog.showUnit` (hide the unit for books or clothes). See [Product options and details](#product-options-and-details).
    - **Emails:** `emails` (from name, reply-to, footer, and the wording of each email). See [Email](#email).
 3. Set the `VITE_STORE_*` values in `frontend/.env` to match.
 4. Start the API. It validates the file and refuses to start with a list of problems if anything is wrong.
@@ -99,6 +108,14 @@ Each vendor gets their own deployment (database, API and web app). Everything th
 The storefront reads these settings from `GET /store` when it loads, so changing them needs an API restart but no frontend rebuild (except the `VITE_STORE_*` page-title values). Prices are always worked out on the server from the same file: checkout shows the server's quote from `POST /orders/quote`.
 
 With Docker, mount the file into the API container, for example add `- ./backend/store.config.json:/app/store.config.json:ro` under the `api` service's `volumes`.
+
+### Product options and details
+
+- **Options** (up to 3 per product, such as Size and Colour) are what the customer chooses. Each combination that exists is a variant with its own stock and optional SKU, price and image (up to 250). The product's stock is the total of its variants. The customer must choose before adding to the cart, sold-out choices are struck through, and orders, invoices, emails and the admin packing list show the choice and SKU.
+- **Details** (`attributes`) are name and value pairs, such as Author and ISBN or Material and Care, shown in a table on the product page and included in search.
+- Products without options keep a single price and stock.
+
+In the admin product form, type the option values and the form lists every combination to fill in. See the [vendor guide](docs/VENDOR_GUIDE.md#4-model-the-products) for how to model common product types.
 
 ### Making the owner an admin
 
@@ -114,7 +131,7 @@ npm run set-admin -- owner@example.com          # add --remove to take it away
 Admins see **Store admin** in the account menu, which opens `/admin`:
 
 - **Dashboard:** revenue, order, product and customer counts, recent orders, low-stock products.
-- **Orders:** search and filter by status or payment, change status (cancelling puts stock back and refunds card payments), record cash-on-delivery payments.
+- **Orders:** search and filter by status or payment, open a packing list (items, options, SKU, address, slot), change status (cancelling puts stock back and refunds card payments), record cash-on-delivery payments.
 - **Products:** search, add, edit, upload images, set flash sales, archive and restore.
 - **Import / export:** check a CSV, review what would change and any bad lines, then import. Export the catalog or a template.
 - **Categories:** add, rename, reorder, hide or delete.
@@ -138,7 +155,7 @@ The admin panel uses these endpoints, which you can also call directly:
 | `POST /admin/products/import?dryRun=true` | Import a CSV (send it as the body with `Content-Type: text/csv`). See below |
 | `GET /admin/products/export` | Download every product as CSV, in the same format |
 
-**CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived, taxRate, hsnCode`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
+**CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived, taxRate, hsnCode, attributes`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`, and write details as `Author=Jane Doe|ISBN=978...`. Headers are not case-sensitive. A product with options takes one row per variant with the same `sku`: the first row holds the product fields and `optionNames` (such as `Size|Colour`), and every row fills `option1`, `option2`, `option3`, `variantStock` and optionally `variantSku`, `variantPrice`, `variantImage`. Export uses the same layout, and [`examples/`](examples) has complete files. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
 
 Other admin endpoints: `GET/POST /admin/coupons`, `PUT/DELETE /admin/coupons/:id` (a used coupon is switched off rather than deleted), `GET /admin/orders?status=&paymentStatus=&search=&page=&limit=`, `GET /admin/users?search=&role=&page=&limit=`, `GET /admin/dashboard`.
 

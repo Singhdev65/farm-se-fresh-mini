@@ -1,0 +1,7 @@
+sku,name,price,category,stock,brand,description,image,tags,attributes,hsnCode,optionNames,option1,option2,variantSku,variantPrice,variantStock
+BK-0001,The River Between Us,399,Fiction,40,Lantern House,"Two sisters, one river and fifty years of letters.",https://placehold.co/600x800/png?text=The+River+Between+Us,novel|bestseller,Author=Meera Rao|ISBN=978-0-00-000101-1|Publisher=Lantern House|Pages=352|Language=English|Published=2024,4901,,,,,,
+BK-0002,"Small Habits, Big Days",499,Non-fiction,25,Northlight,A practical guide to building routines that stick.,"https://placehold.co/600x800/png?text=Small+Habits,+Big+Days",self-help,Author=Arjun Mehta|ISBN=978-0-00-000102-8|Publisher=Northlight|Pages=240|Language=English,4901,,,,,,
+BK-0003,Moon Bear Goes to School,299,Children,60,Pebble Press,A picture book about first days and new friends. Ages 3-6.,https://placehold.co/600x800/png?text=Moon+Bear+Goes+to+School,picture book|ages 3-6,Author=Lina Paul|Illustrator=Sam Ortiz|ISBN=978-0-00-000103-5|Pages=32|Language=English,4901,,,,,,
+BK-0004,The Cartographer's Daughter,450,Fiction,,Lantern House,A sweeping historical novel set in 1890s Calcutta.,https://placehold.co/600x800/png?text=The+Cartographer's+Daughter,historical|award winner,Author=R. K. Iyer|Publisher=Lantern House|Pages=512|Language=English,4901,Format,Paperback,,BK-0004-PB,,20
+BK-0004,,,,,,,,,,,,Hardcover,,BK-0004-HB,799,6
+BK-0004,,,,,,,,,,,,Signed hardcover,,BK-0004-SHB,1199,2

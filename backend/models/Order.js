@@ -9,6 +9,10 @@ const orderSchema = new mongoose.Schema(
         name: { type: String, required: true },
         price: { type: Number, required: true, min: 0 },
         quantity: { type: Number, required: true, min: 1 },
+        // For products with options: which variant, and its label ("8 / Black").
+        variant: mongoose.Schema.Types.ObjectId,
+        variantLabel: String,
+        sku: String,
         // Set when the store charges tax.
         hsnCode: String,
         taxRate: Number,

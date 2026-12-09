@@ -35,10 +35,12 @@ exports.listCategories = async (req, res) => {
       Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
       Product.aggregate([
         { $match: { isApproved: { $ne: false }, moderationStatus: { $ne: "rejected" }, archived: { $ne: true } } },
-        { $group: { _id: { $toLower: "$category" }, count: { $sum: 1 } } },
+        { $group: { _id: "$category", count: { $sum: 1 } } },
       ]),
     ]);
-    const byKey = new Map(counts.map((c) => [c._id, c.count]));
+    // Merge "fruits" and "Fruits" here rather than in the query, so it also runs on Mongo-compatible databases.
+    const byKey = new Map();
+    for (const c of counts) byKey.set(String(c._id).toLowerCase(), (byKey.get(String(c._id).toLowerCase()) || 0) + c.count);
     res.set("Cache-Control", "public, max-age=60");
     res.json(
       categories.map(({ _id, name, slug, description, image, emoji, sortOrder }) => ({
@@ -166,6 +168,9 @@ exports.updateProduct = async (req, res) => {
   try {
     if (!validId(req.params.id)) return res.status(404).json({ message: "Product not found" });
     const fields = catalog.validateProduct(req.body, { partial: true });
+    if ("stock" in req.body && !fields.variants && (await Product.exists({ _id: req.params.id, "variants.0": { $exists: true } }))) {
+      return res.status(400).json({ message: "This product has options: set stock on each variant" });
+    }
     if (fields.category) fields.category = (await catalog.resolveCategory(fields.category)).name;
     // An empty sku must be removed, not stored as "", or it would clash with other empty skus.
     const clearSku = "sku" in req.body && !fields.sku;
@@ -179,9 +184,9 @@ exports.updateProduct = async (req, res) => {
     }
     const update = { $set: fields };
     if (Object.keys(unset).length) update.$unset = unset;
-    const product = await Product.findByIdAndUpdate(req.params.id, update, { returnDocument: "after", runValidators: true })
-      .select("-reviews");
+    const product = await Product.findByIdAndUpdate(req.params.id, update, { returnDocument: "after", runValidators: true }).lean();
     if (!product) return res.status(404).json({ message: "Product not found" });
+    delete product.reviews;
     res.json(product);
   } catch (err) {
     send(res, err, req);
@@ -201,8 +206,8 @@ exports.deleteProduct = async (req, res) => {
       if (!deleted) return res.status(404).json({ message: "Product not found" });
       return res.json({ message: "Product deleted" });
     }
-    const product = await Product.findByIdAndUpdate(req.params.id, { $set: { archived: true } }, { returnDocument: "after" })
-      .select("-reviews");
+    const product = await Product.findByIdAndUpdate(req.params.id, { $set: { archived: true } }, { returnDocument: "after" }).lean();
+    if (product) delete product.reviews;
     if (!product) return res.status(404).json({ message: "Product not found" });
     res.json({ message: "Product archived", product });
   } catch (err) {
