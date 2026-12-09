@@ -11,6 +11,9 @@ const sendError = (res, err, fallback = "Something went wrong. Please try again.
   res.status(status).json({ message: status >= 500 ? fallback : err.message });
 };
 
+// Order pages only show the product picture and name; the order keeps its own prices.
+const ORDER_PRODUCT_FIELDS = "name image images category unit";
+
 // Load an order the current user may access (owner or admin). Responds and returns null otherwise.
 const loadOwnOrder = async (req, res, { populate = false } = {}) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -18,7 +21,7 @@ const loadOwnOrder = async (req, res, { populate = false } = {}) => {
     return null;
   }
   let query = Order.findById(req.params.id);
-  if (populate) query = query.populate("items.product");
+  if (populate) query = query.populate("items.product", ORDER_PRODUCT_FIELDS);
   const order = await query;
   const isOwner = order && String(order.user) === String(req.user._id);
   if (!order || (!isOwner && req.user.role !== "admin")) {
@@ -35,7 +38,7 @@ exports.sendError = sendError;
 exports.placeOrder = async (req, res) => {
   try {
     const order = await orderService.placeOrder({ user: req.user, body: req.body });
-    const populated = await Order.findById(order._id).populate("items.product");
+    const populated = await Order.findById(order._id).populate("items.product", ORDER_PRODUCT_FIELDS);
     if (req.user.email) {
       require("../services/emailService")
         .sendOrderConfirmationEmail(req.user.email, order)
@@ -63,7 +66,7 @@ exports.cancelOrder = async (req, res) => {
 
 exports.getMyOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ user: req.user._id }).populate("items.product").sort({ createdAt: -1 });
+    const orders = await Order.find({ user: req.user._id }).populate("items.product", ORDER_PRODUCT_FIELDS).sort({ createdAt: -1 }).lean();
     res.json(orders);
   } catch (err) {
     sendError(res, err);

@@ -93,7 +93,7 @@ export default function Products() {
                     <td className="px-4 py-3">
                       <Link to={`/admin/products/${p._id}`} className="flex items-center gap-3 group">
                         <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden shrink-0">
-                          {p.image && <img src={p.image} alt="" className="w-full h-full object-cover" />}
+                          {p.image && <img loading="lazy" decoding="async" src={p.image} alt="" className="w-full h-full object-cover" />}
                         </div>
                         <div className="min-w-0">
                           <p className="font-medium text-gray-900 group-hover:text-primary-700 truncate">{p.name}</p>

@@ -67,7 +67,7 @@ test("admin order list filters by status and reports the total", async () => {
   let filter;
   Order.find = (f) => {
     filter = f;
-    const q = { populate: () => q, sort: () => q, skip: () => q, limit: async () => [{ _id: "o1" }] };
+    const q = { populate: () => q, sort: () => q, skip: () => q, limit: () => q, lean: async () => [{ _id: "o1" }] };
     return q;
   };
   Order.countDocuments = async () => 42;

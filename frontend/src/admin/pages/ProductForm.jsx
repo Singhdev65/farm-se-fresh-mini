@@ -178,7 +178,7 @@ export default function ProductForm() {
             <div className="flex flex-wrap gap-3">
               {[form.image, ...form.images].filter(Boolean).map((src, i) => (
                 <div key={src} className="relative w-24 h-24 rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
-                  <img src={src} alt="" className="w-full h-full object-cover" />
+                  <img loading="lazy" decoding="async" src={src} alt="" className="w-full h-full object-cover" />
                   {i === 0 && <span className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[10px] text-center">Main</span>}
                   <button
                     type="button"

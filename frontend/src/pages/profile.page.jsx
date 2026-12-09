@@ -170,7 +170,7 @@ export default function ProfilePage() {
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="relative group">
               <div className="w-24 h-24 rounded-full border-4 border-white/20 overflow-hidden bg-primary-700 flex items-center justify-center text-4xl font-bold">
-                {user.profilePicture ? <img src={user.profilePicture.startsWith("http") ? user.profilePicture : `${API_BASE}${user.profilePicture}`} className="w-full h-full object-cover" /> : user.name[0]}
+                {user.profilePicture ? <img loading="lazy" decoding="async" src={user.profilePicture.startsWith("http") ? user.profilePicture : `${API_BASE}${user.profilePicture}`} className="w-full h-full object-cover" /> : user.name[0]}
               </div>
               <label className="absolute bottom-0 right-0 w-8 h-8 bg-secondary-500 rounded-full flex items-center justify-center cursor-pointer hover:bg-secondary-400 transition-colors shadow-lg">
                 <Camera className="h-4 w-4 text-white" />
@@ -288,7 +288,7 @@ export default function ProfilePage() {
                                 {o.items?.map((item, i) => (
                                   <div key={i} className="flex-shrink-0 group relative">
                                     <div className="w-16 h-16 rounded-xl border border-gray-100 overflow-hidden bg-gray-50">
-                                      <img src={item.product?.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
+                                      <img loading="lazy" decoding="async" src={item.product?.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
                                     </div>
                                     <span className="absolute -top-2 -right-2 bg-primary-700 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">{item.quantity}</span>
                                   </div>
@@ -348,7 +348,7 @@ export default function ProfilePage() {
                   {twoFA.step === 1 && (
                     <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 animate-slide-up">
                       <div className="flex flex-col md:flex-row gap-8 items-center">
-                        <div className="bg-white p-4 rounded-2xl shadow-sm"><img src={twoFA.qrCode} className="w-40 h-40" /></div>
+                        <div className="bg-white p-4 rounded-2xl shadow-sm"><img loading="lazy" decoding="async" src={twoFA.qrCode} className="w-40 h-40" /></div>
                         <div className="flex-1 space-y-4">
                           <h4 className="font-bold text-gray-800">Scan QR Code</h4>
                           <p className="text-xs text-gray-500 leading-relaxed">Scan this QR code with your authenticator app (Google Authenticator, Authy). If you can't scan, use this secret: <code className="block mt-2 bg-white px-3 py-1.5 rounded-lg border font-mono text-primary-700">{twoFA.secret}</code></p>
@@ -403,7 +403,7 @@ export default function ProfilePage() {
                 <form onSubmit={handleProfileUpdate} className="space-y-8">
                   <div className="flex flex-col md:flex-row gap-8 items-start">
                     <div className="w-32 h-32 rounded-3xl border-4 border-gray-50 overflow-hidden bg-gray-100 relative group flex-shrink-0">
-                      <img src={user.profilePicture ? (user.profilePicture.startsWith("http") ? user.profilePicture : `${API_BASE}${user.profilePicture}`) : "https://via.placeholder.com/150"} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={user.profilePicture ? (user.profilePicture.startsWith("http") ? user.profilePicture : `${API_BASE}${user.profilePicture}`) : "https://via.placeholder.com/150"} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
                         <Camera className="text-white h-6 w-6" /><input type="file" name="profilePicture" className="absolute inset-0 opacity-0 cursor-pointer" />
                       </div>

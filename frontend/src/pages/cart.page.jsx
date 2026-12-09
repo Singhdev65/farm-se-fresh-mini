@@ -60,7 +60,7 @@ export default function CartPage() {
             {cartItems.map((item) => (
               <div key={item.key} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex gap-4 hover:shadow-md transition-shadow animate-fade-in">
                 <Link to={`/product/${item._id}`} className="flex-shrink-0">
-                  <img src={item.image} alt={item.name} className="w-24 h-24 object-cover rounded-xl" />
+                  <img loading="lazy" decoding="async" src={item.image} alt={item.name} className="w-24 h-24 object-cover rounded-xl" />
                 </Link>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">

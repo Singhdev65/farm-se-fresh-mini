@@ -17,7 +17,7 @@ export const fetchRelatedProducts = createAsyncThunk(
   "product/fetchRelated",
   async ({ category, currentId }, { rejectWithValue }) => {
     try {
-      const response = await api.get(`/products?category=${category}`);
+      const response = await api.get("/products", { params: { category, limit: 5 } });
       return response.data.filter((p) => p._id !== currentId).slice(0, 4);
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || "Failed to fetch related products");

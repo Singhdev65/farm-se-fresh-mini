@@ -23,6 +23,23 @@ const storeHtml = (env) => ({
 })
 
 // https://vite.dev/config/
+// Libraries change far less often than the app, so they get their own files.
+// After a deploy, returning visitors re-download only the app code.
+const VENDOR_CHUNKS = [
+  ['react', /node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)\//],
+  ['state', /node_modules\/(@reduxjs|redux|react-redux|immer|reselect|use-sync-external-store)\//],
+  ['http', /node_modules\/(axios)\//],
+]
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), storeHtml(loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_'))],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          for (const [name, re] of VENDOR_CHUNKS) if (re.test(id)) return name
+        },
+      },
+    },
+  },
 }))

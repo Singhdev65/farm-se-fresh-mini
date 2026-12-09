@@ -62,7 +62,7 @@ export default function ProductCard({ product }) {
 
       {/* Image */}
       <div className="relative overflow-hidden h-52 bg-gray-50">
-        <img
+        <img loading="lazy" decoding="async"
           src={product.image}
           alt={product.name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

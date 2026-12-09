@@ -163,7 +163,7 @@ export default function OrderDetailPage() {
                 {order.items.map((item, i) => (
                   <div key={i} className="p-8 flex items-center gap-6 group hover:bg-gray-50/50 transition-all">
                     <div className="relative">
-                      <img src={item.product?.image} className="w-20 h-20 rounded-3xl object-cover border border-gray-100 shadow-sm group-hover:rotate-3 transition-transform" />
+                      <img loading="lazy" decoding="async" src={item.product?.image} className="w-20 h-20 rounded-3xl object-cover border border-gray-100 shadow-sm group-hover:rotate-3 transition-transform" />
                       <span className="absolute -top-2 -right-2 w-7 h-7 bg-primary-700 text-white rounded-full flex items-center justify-center text-xs font-bold border-2 border-white">{item.quantity}</span>
                     </div>
                     <div className="flex-1 min-w-0">
