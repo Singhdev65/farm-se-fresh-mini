@@ -4,8 +4,10 @@ import { useSelector, useDispatch } from "react-redux";
 import { toggleWishlist } from "../store/slices/wishlistSlice";
 import { addToCart } from "../store/slices/cartSlice";
 import toast from "react-hot-toast";
+import { usePrice } from "../site/context";
 
 export default function WishlistPage() {
+  const price = usePrice();
   const dispatch = useDispatch();
   const { items: wishlist } = useSelector((state) => state.wishlist);
 
@@ -63,7 +65,7 @@ export default function WishlistPage() {
                   
                   <div className="mt-4 flex items-center justify-between">
                     <div>
-                      <span className="text-lg font-black text-gray-900">₹{product.price}</span>
+                      <span className="text-lg font-black text-gray-900">{price(product.price)}</span>
                       <span className="text-xs text-gray-400 ml-1">/ {product.unit}</span>
                     </div>
                     <button onClick={() => handleAddToCart(product)} className="p-3 bg-primary-700 text-white rounded-2xl hover:bg-primary-600 active:scale-95 transition-all shadow-md">

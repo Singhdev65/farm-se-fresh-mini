@@ -1,23 +1,28 @@
-import { Leaf, Facebook, Twitter, Instagram, Youtube, Mail, Phone, MapPin, ArrowRight } from "lucide-react";
+import { Facebook, Twitter, Instagram, Youtube, Mail, Phone, MapPin, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState } from "react";
+import Logo from "../app/Logo";
+import { useSite } from "../../site/context";
+
+const SOCIAL_ICONS = { facebook: Facebook, twitter: Twitter, instagram: Instagram, youtube: Youtube };
 
 const Footer = () => {
   const [email, setEmail] = useState("");
+  const site = useSite();
 
   const handleSubscribe = (e) => {
     e.preventDefault();
     setEmail("");
-    alert("Thanks for subscribing! 🌿");
+    alert("Thanks for subscribing!");
   };
 
   const footerLinks = {
     Shop: [
       { label: "All Products", path: "/products" },
-      { label: "Fresh Vegetables", path: "/products?category=vegetables" },
-      { label: "Organic Fruits", path: "/products?category=fruits" },
-      { label: "Dairy & Eggs", path: "/products?category=dairy" },
-      { label: "Best Sellers", path: "/products" },
+      ...site.featuredCategories.slice(0, 4).map((c) => ({
+        label: c.name,
+        path: `/products?category=${encodeURIComponent(c.name)}`,
+      })),
     ],
     Account: [
       { label: "My Profile", path: "/profile" },
@@ -43,20 +48,14 @@ const Footer = () => {
           {/* Brand Column */}
           <div className="lg:col-span-2">
             <Link to="/" className="flex items-center gap-2 mb-4">
-              <div className="bg-primary-700 rounded-lg p-1.5">
-                <Leaf className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-xl font-display font-bold text-white">
-                Farm<span className="text-primary-500">Fresh</span>
-              </span>
+              <Logo dark />
             </Link>
             <p className="text-sm text-gray-400 leading-relaxed mb-6 max-w-sm">
-              From our farms directly to your table. We deliver the freshest organic produce,
-              dairy, and groceries with a commitment to quality and sustainability.
+              {site.copy.footerAbout || site.description}
             </p>
 
             {/* Newsletter */}
-            <p className="text-sm font-semibold text-gray-200 mb-3">Get seasonal offers in your inbox</p>
+            <p className="text-sm font-semibold text-gray-200 mb-3">{site.copy.newsletterPrompt || "Get offers in your inbox"}</p>
             <form onSubmit={handleSubscribe} className="flex gap-2">
               <input
                 type="email"
@@ -76,15 +75,16 @@ const Footer = () => {
 
             {/* Social Icons */}
             <div className="flex gap-3 mt-6">
-              {[
-                { icon: Facebook, href: "#" },
-                { icon: Twitter, href: "#" },
-                { icon: Instagram, href: "#" },
-                { icon: Youtube, href: "#" },
-              ].map(({ icon: Icon, href }, i) => (
+              {Object.entries(site.social || {})
+                .filter(([key, href]) => href && SOCIAL_ICONS[key])
+                .map(([key, href]) => [SOCIAL_ICONS[key], href, key])
+                .map(([Icon, href, key]) => (
                 <a
-                  key={i}
+                  key={key}
                   href={href}
+                  aria-label={key}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-9 h-9 rounded-lg bg-gray-800 hover:bg-primary-700 flex items-center justify-center transition-colors group"
                 >
                   <Icon className="h-4 w-4 text-gray-400 group-hover:text-white transition-colors" />
@@ -116,10 +116,10 @@ const Footer = () => {
         {/* Contact Bar */}
         <div className="mt-12 pt-8 border-t border-gray-800 grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { icon: Phone, label: "+1 (800) 123-4567" },
-            { icon: Mail, label: "support@farmfresh.com" },
-            { icon: MapPin, label: "123 Farm Lane, Green Valley" },
-          ].map(({ icon: Icon, label }) => (
+            { icon: Phone, label: site.contact.phone },
+            { icon: Mail, label: site.contact.email },
+            { icon: MapPin, label: site.contact.address },
+          ].filter((c) => c.label).map(({ icon: Icon, label }) => (
             <div key={label} className="flex items-center gap-3 text-sm text-gray-400">
               <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center flex-shrink-0">
                 <Icon className="h-4 w-4 text-primary-500" />
@@ -133,7 +133,7 @@ const Footer = () => {
       {/* Bottom Bar */}
       <div className="border-t border-gray-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p className="text-xs text-gray-500">© {new Date().getFullYear()} FarmFresh. All rights reserved.</p>
+          <p className="text-xs text-gray-500">© {new Date().getFullYear()} {site.name}. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/2560px-Visa_Inc._logo.svg.png" alt="Visa" className="h-5 opacity-50" />
             <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/1280px-Mastercard-logo.svg.png" alt="Mastercard" className="h-5 opacity-50" />

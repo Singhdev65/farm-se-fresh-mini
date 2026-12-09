@@ -21,7 +21,8 @@ const orderSchema = new mongoose.Schema(
       pincode: String,
       landmark: String,
     },
-    shippingSpeed: { type: String, enum: ["standard", "express", "priority"], default: "standard" },
+    // One of the shipping speed ids in the store config (validated when the order is priced).
+    shippingSpeed: { type: String, default: "standard" },
     deliverySlot: {
       date: Date,
       slot: String, // e.g., "09:00 AM - 12:00 PM"
@@ -42,6 +43,8 @@ const orderSchema = new mongoose.Schema(
     discount: { type: Number, min: 0, default: 0 },
     couponCode: { type: String },
     totalPrice: { type: Number, required: true, min: 0 },
+    // ISO 4217 code the amounts above are in. Orders from before store config have none (INR).
+    currency: { type: String, default: "INR" },
     status: { 
       type: String, 
       enum: ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned_requested", "returned"], 

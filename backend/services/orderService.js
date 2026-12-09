@@ -4,9 +4,10 @@ const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const { quoteOrder, toMinorUnits, PricingError } = require("./pricingService");
 const { getStripe } = require("./stripeClient");
+const { getStore } = require("../config/store");
 
-const PAYMENT_METHODS = ["cod", "upi", "card"];
-const CURRENCY = "inr";
+// Stripe wants lower-case ISO codes.
+const stripeCurrency = () => getStore().currency.code.toLowerCase();
 
 const generateOrderId = () =>
   `${crypto.randomInt(100, 1000)}-${crypto.randomInt(1e6, 1e7)}-${crypto.randomInt(1e6, 1e7)}`;
@@ -88,7 +89,7 @@ const verifyPaymentIntent = async ({ paymentIntentId, userId, amount }) => {
   }
   const pi = await getStripe().paymentIntents.retrieve(paymentIntentId);
   if (pi.status !== "succeeded") throw new PricingError("Card payment has not completed", 402);
-  if (pi.currency !== CURRENCY || pi.amount_received !== toMinorUnits(amount)) {
+  if (pi.currency !== stripeCurrency() || pi.amount_received !== toMinorUnits(amount)) {
     throw new PricingError("Payment amount does not match the order total. Please try again.", 409);
   }
   if (pi.metadata?.userId !== String(userId)) throw new PricingError("Payment does not belong to this account", 403);
@@ -109,11 +110,12 @@ const refundPaymentIntent = async (paymentIntentId, reason = "requested_by_custo
 };
 
 const createPaymentIntent = async ({ user, body }) => {
+  if (!getStore().checkout.paymentMethods.includes("card")) throw new PricingError("Card payments are not available");
   const quote = await quoteOrder({ ...body, user });
-  if (quote.totalPrice < 50) throw new PricingError("Order total is too low for card payment");
+  if (quote.totalPrice < getStore().checkout.cardMinimum) throw new PricingError("Order total is too low for card payment");
   const pi = await getStripe().paymentIntents.create({
     amount: toMinorUnits(quote.totalPrice),
-    currency: CURRENCY,
+    currency: stripeCurrency(),
     automatic_payment_methods: { enabled: true },
     metadata: { userId: String(user._id) },
   });
@@ -122,7 +124,7 @@ const createPaymentIntent = async ({ user, body }) => {
 
 const placeOrder = async ({ user, body }) => {
   const paymentMethod = body.paymentMethod;
-  if (!PAYMENT_METHODS.includes(paymentMethod)) throw new PricingError("Invalid payment method");
+  if (!getStore().checkout.paymentMethods.includes(paymentMethod)) throw new PricingError("Invalid payment method");
 
   const shippingAddress = sanitizeAddress(body.shippingAddress);
   const quote = await quoteOrder({ ...body, user });
@@ -158,9 +160,10 @@ const placeOrder = async ({ user, body }) => {
         discount: quote.discount,
         couponCode: quote.couponCode,
         totalPrice: quote.totalPrice,
+        currency: quote.currency,
         shippingSpeed: quote.shippingSpeed,
-        deliverySlot: sanitizeSlot(body.deliverySlot),
-        giftOptions: sanitizeGift(body.giftOptions),
+        deliverySlot: getStore().features.deliverySlots ? sanitizeSlot(body.deliverySlot) : undefined,
+        giftOptions: getStore().features.giftWrap ? sanitizeGift(body.giftOptions) : undefined,
         stripePaymentIntentId: isCard ? body.stripePaymentIntentId : undefined,
         paymentStatus: isCard ? "paid" : "pending",
         status: isCard ? "confirmed" : "pending",

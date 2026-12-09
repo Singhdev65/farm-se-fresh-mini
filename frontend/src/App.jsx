@@ -6,6 +6,8 @@ import ErrorBoundary from "./components/app/ErrorBoundary";
 import RequireAuth from "./components/app/RequireAuth";
 import PageTitle from "./components/app/PageTitle";
 import PageLoader from "./components/app/PageLoader";
+import SiteProvider from "./site/SiteProvider";
+import { useSite } from "./site/context";
 
 // Everything but the home page loads on demand to keep the first download small.
 const CartPage = lazy(() => import("./pages/cart.page"));
@@ -63,6 +65,7 @@ function AppRoutes() {
 function AppContent() {
   const dispatch = useDispatch();
   const { token, loading } = useSelector((state) => state.auth);
+  const site = useSite();
 
   useEffect(() => {
     if (token) {
@@ -76,7 +79,7 @@ function AppContent() {
   }, [dispatch, token]);
 
   if (loading) {
-    return <div className="h-screen w-screen flex items-center justify-center bg-white text-primary-700 font-bold">🌾 Loading FarmFresh...</div>;
+    return <div className="h-screen w-screen flex items-center justify-center bg-white text-primary-700 font-bold">Loading {site.name}...</div>;
   }
 
   return (
@@ -94,7 +97,9 @@ function App() {
   return (
     <Provider store={store}>
       <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-        <AppContent />
+        <SiteProvider>
+          <AppContent />
+        </SiteProvider>
       </GoogleOAuthProvider>
     </Provider>
   );

@@ -27,6 +27,8 @@ services:
       - "5000:5000"
     volumes:
       - uploads:/app/uploads
+      # Vendor branding, currency, shipping and checkout settings (see README):
+      # - ./backend/store.config.json:/app/store.config.json:ro
     depends_on:
       mongo:
         condition: service_healthy

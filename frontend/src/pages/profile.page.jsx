@@ -20,6 +20,7 @@ import {
 import toast from "react-hot-toast";
 
 import api from "../api/axios";
+import { usePrice, useSite } from "../site/context";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -32,6 +33,8 @@ const TABS = [
 ];
 
 export default function ProfilePage() {
+  const price = usePrice();
+  const site = useSite();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   
@@ -65,7 +68,7 @@ export default function ProfilePage() {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `farmfresh_data_${user._id}.json`;
+      a.download = `${site.shortName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_data_${user._id}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -182,9 +185,9 @@ export default function ProfilePage() {
             <div className="text-center md:text-left flex-1">
               <div className="flex flex-col md:flex-row items-center gap-3">
                 <h1 className="text-3xl font-display font-bold">{user.name}</h1>
-                {user.isPremium && (
+                {site.features.premiumMembership && user.isPremium && (
                   <span className="bg-amber-100 text-amber-700 text-[10px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1 border border-amber-200">
-                    <Zap className="h-3 w-3 fill-amber-500" /> Prime Member
+                    <Zap className="h-3 w-3 fill-amber-500" /> Premium Member
                   </span>
                 )}
               </div>
@@ -197,7 +200,7 @@ export default function ProfilePage() {
                   <CheckCircle className="h-3 w-3" /> Verified
                 </span>}
                 <span className="px-3 py-1 bg-white/10 rounded-full text-xs font-semibold backdrop-blur-sm flex items-center gap-1">
-                  <BadgeCheck className="h-3.5 w-3.5 text-blue-400" /> {user.rewardPoints || 0} Harvest Points
+                  <BadgeCheck className="h-3.5 w-3.5 text-blue-400" /> {user.rewardPoints || 0} Reward Points
                 </span>
               </div>
             </div>
@@ -261,7 +264,7 @@ export default function ProfilePage() {
                       <Package className="h-10 w-10 text-gray-200" />
                     </div>
                     <h3 className="text-xl font-display font-bold text-gray-800">No orders placed yet</h3>
-                    <p className="text-gray-500 mt-2 mb-8 max-w-xs mx-auto">Explore our fresh farm produce and start your organic journey!</p>
+                    <p className="text-gray-500 mt-2 mb-8 max-w-xs mx-auto">Browse the shop and place your first order!</p>
                     <Link to="/products" className="inline-flex items-center gap-2 px-8 py-3 bg-primary-700 text-white font-semibold rounded-full hover:bg-primary-600 transition-all shadow-md">
                       Start Shopping <ArrowRight className="h-4 w-4" />
                     </Link>
@@ -273,7 +276,7 @@ export default function ProfilePage() {
                         <div className="bg-gray-50 px-6 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-gray-100">
                           <div className="flex gap-6 sm:gap-12">
                             <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Order Placed</p><p className="text-sm font-semibold text-gray-700">{new Date(o.createdAt).toLocaleDateString()}</p></div>
-                            <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total</p><p className="text-sm font-semibold text-gray-700">₹{o.totalPrice?.toFixed(2)}</p></div>
+                            <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total</p><p className="text-sm font-semibold text-gray-700">{price(o.totalPrice, o.currency)}</p></div>
                             <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Ship To</p><p className="text-sm font-semibold text-primary-700 hover:underline cursor-pointer">{o.shippingAddress?.name}</p></div>
                           </div>
                           <div><p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider text-right">Order # {o._id.slice(-8)}</p><Link to={`/order/${o._id}`} className="text-xs font-semibold text-primary-700 hover:text-primary-900 block text-right mt-1">View Details</Link></div>

@@ -1,3 +1,4 @@
+const { getStore } = require("../config/store");
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -468,11 +469,11 @@ exports.downloadData = async (req, res) => {
       addresses,
       orders,
       exportedAt: new Date(),
-      message: "This is your full data report from FarmFresh."
+      message: `This is your full data report from ${getStore().name}.`
     };
 
     res.setHeader("Content-Type", "application/json");
-    res.setHeader("Content-Disposition", `attachment; filename=farmfresh_data_${decoded.id}.json`);
+    res.setHeader("Content-Disposition", `attachment; filename=${getStore().shortName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_data_${decoded.id}.json`);
     res.send(JSON.stringify(dataReport, null, 2));
   } catch (err) {
     fail(res, err);

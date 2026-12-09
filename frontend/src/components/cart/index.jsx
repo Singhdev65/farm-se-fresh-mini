@@ -1,8 +1,10 @@
 import { useDispatch } from "react-redux";
 import { updateQuantity, removeItem } from "../../store/slices/cartSlice";
 import Button from "../btn";
+import { usePrice } from "../../site/context";
 
 export default function CartItem({ item }) {
+  const price = usePrice();
   const dispatch = useDispatch();
 
   const handleUpdate = (id, change) => {
@@ -21,7 +23,7 @@ export default function CartItem({ item }) {
       <div className="flex-1">
         <h3 className="font-semibold text-lg">{item.name}</h3>
         <p className="text-gray-600">
-          ₹{item.price}/{item.unit}
+          {price(item.price)}/{item.unit}
         </p>
         <div className="mt-2 flex items-center gap-2">
           <Button

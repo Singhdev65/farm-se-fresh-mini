@@ -16,6 +16,7 @@ const addressController = require("../controllers/addressController");
 const reviewController = require("../controllers/reviewController");
 const wishlistController = require("../controllers/wishlistController");
 const adminController = require("../controllers/adminController");
+const storeController = require("../controllers/storeController");
 
 // Middleware
 const { protect, requireSelf } = require("../middleware/authMiddleware");
@@ -34,6 +35,8 @@ const signupLimiter = limiter(60, 10, "Too many sign-ups from this network. Try 
 // Expensive or abusable writes (orders, payments, reviews, uploads).
 const writeLimiter = limiter(15, 60, "Too many requests. Please slow down.");
 const promoLimiter = limiter(15, 30, "Too many coupon attempts. Wait 15 minutes.");
+// Checkout re-prices on every change (speed, coupon, gift wrap).
+const quoteLimiter = limiter(15, 300, "Too many requests. Please slow down.");
 const refreshLimiter = limiter(15, 100, "Too many requests. Please slow down.");
 
 // File upload (profile pictures). The stored extension comes from the checked
@@ -102,6 +105,10 @@ router.put("/cart/:userId", protect, requireSelf(), cartController.updateCartIte
 router.delete("/cart/:userId/:itemId", protect, requireSelf(), cartController.removeCartItem);
 
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
+// ─── STORE ────────────────────────────────────────────────────────────────────
+router.get("/store", storeController.getStore);
+
+router.post("/orders/quote", quoteLimiter, protect, storeController.quote);
 router.post("/orders", writeLimiter, protect, orderController.placeOrder);
 router.get("/orders/my", protect, orderController.getMyOrders);
 router.get("/orders/:id", protect, orderController.getOrderById);

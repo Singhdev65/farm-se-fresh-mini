@@ -5,9 +5,11 @@ import { useDispatch } from "react-redux";
 import { registerUser, verifyRegisterOTP, googleLogin } from "../store/slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
+import { useSite } from "../site/context";
 
 // Steps: 0 = account info, 1 = verify OTP
 export default function RegisterPage() {
+  const site = useSite();
   const dispatch = useDispatch();
   const [step, setStep] = useState(0);
   const [userId, setUserId] = useState(null);
@@ -44,7 +46,7 @@ export default function RegisterPage() {
     try {
       const resultAction = await dispatch(verifyRegisterOTP({ userId, otp }));
       if (verifyRegisterOTP.fulfilled.match(resultAction)) {
-        toast.success("Account created! Welcome to FarmFresh 🌿");
+        toast.success(`Account created! Welcome to ${site.name}`);
         navigate("/");
       } else {
         setError(resultAction.payload);
@@ -58,7 +60,7 @@ export default function RegisterPage() {
     try {
       const resultAction = await dispatch(googleLogin(credentialResponse.credential));
       if (googleLogin.fulfilled.match(resultAction)) {
-        toast.success("Registered with Google! 🌿");
+        toast.success("Registered with Google!");
         navigate("/");
       } else {
         setError(resultAction.payload);

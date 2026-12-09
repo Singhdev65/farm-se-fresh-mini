@@ -1,0 +1,73 @@
+{
+  "name": "Bloom & Bean Coffee",
+  "shortName": "Bloom & Bean",
+  "tagline": "Small-batch coffee, roasted to order",
+  "description": "Bloom & Bean roasts single-origin coffee in small batches and ships it within 48 hours of roasting.",
+  "logoUrl": "",
+  "logoEmoji": "☕",
+  "contact": {
+    "email": "hello@example.com",
+    "phone": "+1 (555) 010-2000",
+    "address": "200 Roastery Row, Portland, OR"
+  },
+  "legal": {
+    "name": "Bloom & Bean Coffee LLC",
+    "address": "200 Roastery Row, Portland, OR 97201, USA"
+  },
+  "social": { "instagram": "https://instagram.com/example" },
+  "theme": {
+    "primary": {
+      "50": "#fdf8f6", "100": "#f2e8e5", "200": "#eaddd7", "300": "#e0cec7", "400": "#d2bab0",
+      "500": "#a18072", "600": "#977669", "700": "#6f4e37", "800": "#5b3e2b", "900": "#43302b"
+    },
+    "secondary": {
+      "50": "#fff7ed", "100": "#ffedd5", "200": "#fed7aa", "300": "#fdba74", "400": "#fb923c",
+      "500": "#f97316", "600": "#ea580c", "700": "#c2410c", "800": "#9a3412", "900": "#7c2d12"
+    }
+  },
+  "currency": { "code": "USD", "locale": "en-US" },
+  "shipping": {
+    "speeds": [
+      { "id": "ground", "label": "Ground", "price": 5.99, "days": "3-5 days" },
+      { "id": "two-day", "label": "Two-Day", "price": 12.5, "days": "2 days" }
+    ],
+    "freeShippingThreshold": 40,
+    "freeShippingSpeeds": ["ground"],
+    "deliveryEstimate": "3–5 business days"
+  },
+  "checkout": {
+    "paymentMethods": ["card"],
+    "cardMinimum": 1
+  },
+  "features": {
+    "giftWrap": false,
+    "deliverySlots": false,
+    "flashSales": true,
+    "premiumMembership": false
+  },
+  "copy": {
+    "heroBadge": "Roasted this week",
+    "heroTitle": "Coffee worth",
+    "heroHighlight": "waking up",
+    "heroTitleEnd": "for",
+    "heroSubtitle": "Single-origin beans, roasted in small batches and shipped fresh.",
+    "socialProof": "",
+    "perk2Title": "Roasted to order",
+    "perk2Text": "Ships within 48 hours",
+    "perk3Title": "Direct trade",
+    "perk3Text": "Fair prices for farmers",
+    "ctaTitle": "Join the coffee club",
+    "ctaText": "Create an account to track orders and save your favourites.",
+    "footerAbout": "Small-batch roaster in Portland. We buy direct from farms and roast every order fresh.",
+    "newsletterPrompt": "New roasts in your inbox",
+    "searchPlaceholder": "Search coffee...",
+    "welcomeEmail": "Your first bag is on us when you spend $40.",
+    "checkoutNote": "Every bag is roasted after you order and ships within 48 hours."
+  },
+  "heroImages": [],
+  "featuredCategories": [
+    { "name": "Single Origin", "emoji": "🌍" },
+    { "name": "Blends", "emoji": "☕" },
+    { "name": "Equipment", "emoji": "⚙️" }
+  ]
+}

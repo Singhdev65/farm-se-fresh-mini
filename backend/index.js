@@ -6,11 +6,16 @@ const mongoose = require("mongoose");
 const logger = require("./config/logger");
 const { validateEnv } = require("./config/env");
 
+const { loadStoreConfig, setStore } = require("./config/store");
+
 const { errors, warnings } = validateEnv();
+const store = loadStoreConfig();
+errors.push(...store.errors);
+setStore(store.config);
 warnings.forEach((w) => logger.warn(w));
 if (errors.length) {
   errors.forEach((e) => logger.fatal(e));
-  logger.fatal("Invalid configuration. See backend/.env.example.");
+  logger.fatal("Invalid configuration. See backend/.env.example and backend/store.config.example.json.");
   process.exit(1);
 }
 
