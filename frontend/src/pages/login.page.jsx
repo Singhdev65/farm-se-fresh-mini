@@ -61,7 +61,9 @@ export default function LoginPage() {
     setLoading(true); setError("");
     try {
       const resultAction = await dispatch(loginWithOTP({ email, otp }));
-      if (loginWithOTP.fulfilled.match(resultAction)) {
+      if (loginWithOTP.fulfilled.match(resultAction) && resultAction.payload?.require2FA) {
+        setTwoFA({ active: true, tempToken: resultAction.payload.tempToken, code: "" });
+      } else if (loginWithOTP.fulfilled.match(resultAction)) {
         toast.success("Welcome! 🌿");
         navigate(sessionStorage.getItem("redirectAfterLogin") || "/");
       } else {
@@ -90,7 +92,9 @@ export default function LoginPage() {
     setLoading(true); setError("");
     try {
       const resultAction = await dispatch(googleLogin(credentialResponse.credential));
-      if (googleLogin.fulfilled.match(resultAction)) {
+      if (googleLogin.fulfilled.match(resultAction) && resultAction.payload?.require2FA) {
+        setTwoFA({ active: true, tempToken: resultAction.payload.tempToken, code: "" });
+      } else if (googleLogin.fulfilled.match(resultAction)) {
         toast.success("Signed in with Google! 🌿");
         navigate("/");
       } else {

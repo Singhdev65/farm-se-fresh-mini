@@ -24,10 +24,13 @@ const userSchema = new mongoose.Schema(
     otpCode: { type: String },
     otpExpires: { type: Date },
     otpPurpose: { type: String, enum: ["register", "login", "reset_password", "phone_verify"] },
+    otpAttempts: { type: Number, default: 0 },
 
     // 2FA
     twoFactorSecret: { type: String },
     twoFactorEnabled: { type: Boolean, default: false },
+    // Last accepted TOTP time step, so a code cannot be replayed.
+    lastTotpStep: { type: Number },
 
     // Account security
     failedLoginAttempts: { type: Number, default: 0 },
@@ -40,6 +43,8 @@ const userSchema = new mongoose.Schema(
     // Session tokens (for multi-device)
     refreshTokens: [
       {
+        // SHA-256 of the refresh token. `token` (plaintext) only exists on sessions created before hashing.
+        tokenHash: String,
         token: String,
         device: String,
         ip: String,

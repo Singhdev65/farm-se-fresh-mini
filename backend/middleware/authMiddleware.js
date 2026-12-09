@@ -15,6 +15,10 @@ exports.protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
+    // A 2FA temp token only lets the user submit their code, nothing else.
+    if (decoded.require2FA) {
+      return res.status(401).json({ message: "Two-factor verification required." });
+    }
     const currentUser = await User.findById(decoded.id);
 
     if (!currentUser) {

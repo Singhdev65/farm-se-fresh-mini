@@ -20,8 +20,15 @@ exports.updateUserStatus = async (req, res) => {
     
     const user = await User.findById(id);
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (String(user._id) === String(req.user._id) && (isBlocked === true || (role && role !== "admin"))) {
+      return res.status(400).json({ message: "You cannot block or demote your own account" });
+    }
 
-    if (isBlocked !== undefined) user.isBlocked = isBlocked;
+    if (isBlocked !== undefined) {
+      user.isBlocked = isBlocked === true;
+      // Blocking signs the user out everywhere.
+      if (user.isBlocked) user.refreshTokens = [];
+    }
     if (role !== undefined) user.role = role;
 
     await user.save();

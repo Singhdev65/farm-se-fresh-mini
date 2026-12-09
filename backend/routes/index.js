@@ -103,6 +103,7 @@ router.get("/orders/:id/invoice", protect, orderController.getInvoice);
 
 // ─── ACCOUNT UTILS ────────────────────────────────────────────────────────────
 router.get("/account/download-data", authController.downloadData);
+router.get("/auth/account/download-data", authController.downloadData);
 
 // ─── PAYMENTS (STRIPE) ────────────────────────────────────────────────────────
 router.post("/payment/create-intent", writeLimiter, protect, paymentController.createPaymentIntent);
