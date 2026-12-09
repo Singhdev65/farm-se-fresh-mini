@@ -7,7 +7,7 @@ import {
   CheckCircle, Truck, Clock as ClockIcon, HelpCircle, FileText, XCircle, RefreshCw, Gift
 } from "lucide-react";
 import toast from "react-hot-toast";
-import api from "../api/axios";
+import api from "../api/client";
 import { usePrice, useSite } from "../site/context";
 
 

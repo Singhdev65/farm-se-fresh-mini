@@ -1,5 +1,6 @@
 import { ShoppingCart, User, Search, Menu, LayoutDashboard, X, ChevronDown, LogOut, Package, Heart } from "lucide-react";
-import { useNavigate, Link, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import Link from "../app/PrefetchLink";
 import { useSelector, useDispatch } from "react-redux";
 import { logout } from "../../store/slices/authSlice";
 import { selectCartCount } from "../../store/slices/cartSlice";
@@ -25,7 +26,8 @@ const Header = () => {
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", handleScroll);
+    // Passive: never blocks scrolling. React skips the re-render when the value is unchanged.
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 

@@ -3,9 +3,8 @@ import authReducer from "./slices/authSlice";
 import cartReducer from "./slices/cartSlice";
 import wishlistReducer from "./slices/wishlistSlice";
 import addressReducer from "./slices/addressSlice";
-
-import productReducer from "./slices/productSlice";
 import orderReducer from "./slices/orderSlice";
+import { catalogApi } from "../api/catalogApi";
 
 export const store = configureStore({
   reducer: {
@@ -13,7 +12,8 @@ export const store = configureStore({
     cart: cartReducer,
     wishlist: wishlistReducer,
     address: addressReducer,
-    product: productReducer,
     order: orderReducer,
+    [catalogApi.reducerPath]: catalogApi.reducer,
   },
+  middleware: (getDefault) => getDefault().concat(catalogApi.middleware),
 });

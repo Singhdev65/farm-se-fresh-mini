@@ -11,6 +11,7 @@ const HTML_DEFAULTS = {
   VITE_STORE_DESCRIPTION:
     'Farm-se-Fresh delivers fresh organic vegetables, fruits, dairy, grains and more straight from local farms to your door.',
   VITE_THEME_COLOR: '#15803d',
+  VITE_API_URL: 'http://localhost:5000',
 }
 
 const escapeHtml = (v) =>

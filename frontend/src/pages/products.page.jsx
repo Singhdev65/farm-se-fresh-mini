@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import ProductCard from "../components/product";
+import ProductCard from "../features/product/ProductCard";
 import { SlidersHorizontal, Search, ChevronDown, X, Grid3X3, Grid2X2 } from "lucide-react";
 import { usePrice } from "../site/context";
 import useCategories from "../site/useCategories";
+import useDebouncedValue from "../hooks/useDebouncedValue";
+import { useBrowseProductsInfiniteQuery } from "../api/catalogApi";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const SORT_OPTIONS = [
   { label: "Default", value: "" },
   { label: "Price: Low to High", value: "price_asc" },
@@ -13,15 +14,8 @@ const SORT_OPTIONS = [
   { label: "Newest First", value: "newest" },
 ];
 
-const PAGE_SIZE = 24;
-
 export default function ProductsPage() {
   const price = usePrice();
-  const [products, setProducts] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gridCols, setGridCols] = useState(3);
@@ -31,51 +25,21 @@ export default function ProductsPage() {
   const sortBy = searchParams.get("sort") || "";
   // null upper bound = no price filter. The slider tops out at the dearest matching product.
   const [priceLimit, setPriceLimit] = useState(null);
-  const [appliedLimit, setAppliedLimit] = useState(null);
+  // Ask the server again only once the slider stops moving.
+  const appliedLimit = useDebouncedValue(priceLimit, 300);
   const [search, setSearch] = useState(searchQuery);
 
-  // The page number belongs to one set of filters: changing any filter starts again from page 1.
-  const filterKey = JSON.stringify([activeCategory, searchQuery, sortBy, appliedLimit]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
-  const showMore = () => setPaging({ key: filterKey, page: page + 1 });
-
-  // Wait until the slider stops moving before asking the server again.
-  useEffect(() => {
-    const t = setTimeout(() => setAppliedLimit(priceLimit), 300);
-    return () => clearTimeout(t);
-  }, [priceLimit]);
-
-  // Filtering, sorting and paging happen on the server, so the page only
-  // downloads what it shows, however big the catalog is.
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
-    if (activeCategory) query.set("category", activeCategory);
-    if (searchQuery) query.set("search", searchQuery);
-    if (sortBy) query.set("sort", sortBy);
-    if (appliedLimit !== null) query.set("maxPrice", String(appliedLimit));
-    if (page === 1) setLoading(true);
-    else setLoadingMore(true);
-    fetch(`${API_BASE}/products?${query}`, { signal: controller.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const items = await r.json();
-        setTotal(Number(r.headers.get("X-Total-Count")) || items.length);
-        setMaxPrice(Number(r.headers.get("X-Price-Max")) || 0);
-        setProducts((prev) => (page === 1 ? items : [...prev, ...items]));
-      })
-      .catch((err) => {
-        if (err.name !== "AbortError") console.error(err);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
-      });
-    return () => controller.abort();
-  }, [activeCategory, searchQuery, sortBy, appliedLimit, page]);
+  // Filtering, sorting and paging happen on the server and are cached per filter set,
+  // so going back to a listing shows it instantly.
+  const { data, isLoading: loading, isFetchingNextPage: loadingMore, hasNextPage, fetchNextPage } = useBrowseProductsInfiniteQuery({
+    category: activeCategory || undefined,
+    search: searchQuery || undefined,
+    sort: sortBy || undefined,
+    maxPrice: appliedLimit ?? undefined,
+  });
+  const products = data?.pages.flatMap((p) => p.items) ?? [];
+  const total = data?.pages[0]?.total ?? 0;
+  const maxPrice = data?.pages[0]?.maxPrice ?? 0;
 
   const setParam = (key, value) => {
     const updated = new URLSearchParams(searchParams);
@@ -158,6 +122,7 @@ export default function ProductsPage() {
                 </div>
                 <input
                   type="range"
+                  aria-label="Maximum price"
                   min={0}
                   max={maxPrice}
                   value={priceCap}
@@ -185,6 +150,7 @@ export default function ProductsPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search products..."
+                  aria-label="Search products"
                   className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-200 transition-all"
                 />
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -192,6 +158,7 @@ export default function ProductsPage() {
 
               <div className="relative">
                 <select
+                  aria-label="Sort products"
                   value={sortBy}
                   onChange={(e) => setParam("sort", e.target.value)}
                   className="appearance-none pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary-500 transition-all text-gray-700"
@@ -261,10 +228,10 @@ export default function ProductsPage() {
                 ))}
               </div>
             )}
-            {!loading && products.length < total && (
+            {!loading && hasNextPage && (
               <div className="text-center mt-10">
                 <button
-                  onClick={showMore}
+                  onClick={() => fetchNextPage()}
                   disabled={loadingMore}
                   className="px-8 py-3 bg-white border border-gray-200 rounded-full text-sm font-semibold text-gray-700 hover:border-primary-500 hover:text-primary-700 transition-colors disabled:opacity-60"
                 >

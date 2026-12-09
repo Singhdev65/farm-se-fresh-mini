@@ -46,13 +46,31 @@ backend/
 
 ```
 frontend/src/
-  site/        store config context (GET /store), with a fallback for first paint
-  api/         axios instance (adds the access token, refreshes it on 401)
-  store/       Redux slices: auth, cart, products, wishlist...
-  pages/       storefront pages (home, listing, product, cart, checkout, orders, profile...)
-  components/  shared UI (product card, header, footer, logo)
-  admin/       admin panel pages and the product options editor
+  main.jsx, App.jsx  providers, routes, background loading of the signed-in customer's data
+  routes.js          lazy pages with preload(), used for prefetching on hover
+  config.js          build-time settings (API URL, Stripe and Google keys) in one place
+  api/
+    client.js        axios instance (adds the access token, refreshes it once on 401)
+    catalogApi.js    RTK Query: products, product, categories, reviews (cached and shared)
+  store/             Redux slices for client state: auth, cart, wishlist, addresses, orders
+  site/              store config context (GET /store), price formatting, categories hook
+  hooks/             shared hooks: useDebouncedValue, useRequireSignIn
+  features/          code grouped by what it does, used by the pages
+    product/         ProductCard, gallery, option picker, reviews, related products, pricing, useVariantSelection, useProductActions
+    checkout/        step indicator, address, delivery, payment, review and confirmation steps, order summary, useOrderQuote, lazy Stripe
+    account/         profile header and one component per account tab
+    auth/            Google sign-in button (loads Google's script only where it is shown)
+  components/        app shell (header, footer, logo, guards, error boundary) and small UI pieces (Stars, QuantityStepper)
+  pages/             one file per route; they compose features
+  admin/             admin panel pages and the product options editor
 ```
+
+Conventions:
+
+- **Server data** (catalog) goes through RTK Query in `api/`, so requests are cached, shared and deduplicated. **Client state** (session, cart, wishlist) stays in Redux slices.
+- Components select the smallest piece of state they need (for example `selectCartLine(state, key)`), so a cart change re-renders only the card that changed.
+- Values that can be worked out from props or state are computed during render, not copied into state with an effect.
+- Pages stay thin: data loading and rules live in hooks (`useVariantSelection`, `useOrderQuote`), markup in feature components.
 
 ## Store config
 
@@ -103,6 +121,8 @@ Source: [diagrams/checkout.mmd](diagrams/checkout.mmd).
 
 ## Performance
 
+- **First paint:** the store settings request starts from `index.html` (preload) in parallel with the JavaScript, and pages render without waiting for the signed-in customer's account; only account pages wait for it. Fonts load without blocking. Google's sign-in script loads only on the login and register pages, and Stripe.js only on checkout for stores that take cards.
+- **Navigation:** hovering a product card or a header link starts downloading that page's code, and a card also prefetches the product's data, so the click usually renders straight away. Catalog responses are cached for 60 seconds, so going back to a listing does not fetch it again.
 - **Web app:** every page except home is loaded on demand, and the admin panel is its own set of files that only admins download. React, Redux and axios are split into separate files (`vite.config.js`), so after a deploy returning visitors download only the app code (about 24 KB gzipped) and keep the libraries cached. Images below the fold load lazily.
 - **Product listing:** filtering, search, sorting, price range and paging run on the server (`GET /products?category=&search=&sort=&minPrice=&maxPrice=&page=&limit=`), and the listing page loads 24 at a time with a **Show more** button. The home page asks for 8 products and related products for 5, so page weight does not grow with the catalog.
 - **API:** JSON responses over 1 KB are gzipped (a 24-product page goes from about 14 KB to 1 KB). Lists leave out embedded reviews and use lean queries. A known category is matched exactly so MongoDB can use the `{category, createdAt}` and `{category, price}` indexes. The admin dashboard runs its queries in parallel. Public lists send `Cache-Control: public, max-age=60` and `GET /store` 300 seconds, so a CDN in front of the API can absorb traffic.

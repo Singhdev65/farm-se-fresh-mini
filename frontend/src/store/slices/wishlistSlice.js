@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import api from "../../api/axios";
+import api from "../../api/client";
 
 export const fetchWishlist = createAsyncThunk(
   "wishlist/fetchWishlist",
@@ -61,3 +61,6 @@ const wishlistSlice = createSlice({
 });
 
 export default wishlistSlice.reducer;
+
+/** Whether a product is on the wishlist (a boolean, so a card only re-renders when its own answer changes). */
+export const selectIsWishlisted = (state, productId) => state.wishlist.items.some((p) => p._id === productId);

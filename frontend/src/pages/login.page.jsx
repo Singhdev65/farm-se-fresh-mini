@@ -4,9 +4,8 @@ import { Eye, EyeOff, ArrowRight, AlertCircle, Mail, Phone, Shield } from "lucid
 import BrandMark from "../components/app/BrandMark";
 import { useDispatch } from "react-redux";
 import { loginUser, sendLoginOTP, loginWithOTP, googleLogin, verify2FALogin } from "../store/slices/authSlice";
-import { GoogleLogin } from "@react-oauth/google";
-
-const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+import GoogleButton from "../features/auth/GoogleButton";
+import { GOOGLE_ENABLED } from "../config";
 import toast from "react-hot-toast";
 import { useSite } from "../site/context";
 
@@ -249,7 +248,7 @@ export default function LoginPage() {
 
             {/* Google Login */}
             <div className="flex justify-center">
-              <GoogleLogin
+              <GoogleButton
                 onSuccess={handleGoogle}
                 onError={() => setError("Google sign-in failed")}
                 theme="outline"
