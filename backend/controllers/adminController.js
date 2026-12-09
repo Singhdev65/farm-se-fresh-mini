@@ -89,10 +89,14 @@ exports.updateOrderStatusAdmin = async (req, res) => {
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: "Order not found" });
 
-    if (status) order.status = status;
     if (paymentStatus) order.paymentStatus = paymentStatus;
-
-    await order.save();
+    if (status === "cancelled" && order.status !== "cancelled") {
+      // Releases stock and the coupon, and refunds card payments.
+      await require("../services/orderService").cancelOrder(order);
+    } else {
+      if (status) order.status = status;
+      await order.save();
+    }
     res.json({ message: "Order updated successfully", order });
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -147,10 +147,22 @@ function CheckoutContent() {
   const handlePlaceOrder = async () => {
     setLoading(true);
     try {
+      const addr = useManual || !selectedAddress
+        ? manualAddress
+        : { name: selectedAddress.name, phone: selectedAddress.phone, street: selectedAddress.addressLine1, city: selectedAddress.city, state: selectedAddress.state, pincode: selectedAddress.pincode, landmark: selectedAddress.landmark };
+
+      // Prices are computed on the server; send only what was chosen.
+      const pricingInput = {
+        items: cartItems.map(i => ({ product: i._id, quantity: i.quantity })),
+        shippingSpeed: speed,
+        giftOptions: gift,
+        couponCode: appliedCoupon || undefined,
+      };
+
       let stripePaymentIntentId = null;
       if (paymentMethod === "card") {
         if (!stripe || !elements) return;
-        const resPI = await api.post("/payment/create-intent", { amount: total });
+        const resPI = await api.post("/payment/create-intent", pricingInput);
         const { clientSecret } = resPI.data;
         const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
           payment_method: { card: elements.getElement(CardElement) },
@@ -159,20 +171,12 @@ function CheckoutContent() {
         stripePaymentIntentId = paymentIntent.id;
       }
 
-      const addr = useManual || !selectedAddress
-        ? manualAddress
-        : { name: selectedAddress.name, phone: selectedAddress.phone, street: selectedAddress.addressLine1, city: selectedAddress.city, state: selectedAddress.state, pincode: selectedAddress.pincode, landmark: selectedAddress.landmark };
-
       const orderData = {
-        items: cartItems.map(i => ({ product: i._id, quantity: i.quantity, price: i.price, name: i.name })),
+        ...pricingInput,
         shippingAddress: addr,
         paymentMethod,
-        totalPrice: total,
         stripePaymentIntentId,
-        shippingSpeed: speed,
         deliverySlot: { date: slot.date, slot: slot.time },
-        giftOptions: gift,
-        appliedCoupon: appliedCoupon
       };
 
       const resultAction = await dispatch(placeOrder(orderData));
@@ -185,7 +189,7 @@ function CheckoutContent() {
         throw new Error(resultAction.payload);
       }
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.response?.data?.message || err.message);
     } finally {
       setLoading(false);
     }

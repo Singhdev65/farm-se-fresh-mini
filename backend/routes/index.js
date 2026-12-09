@@ -74,19 +74,19 @@ router.put("/cart/:userId", cartController.updateCartItem);
 router.delete("/cart/:userId/:itemId", cartController.removeCartItem);
 
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
-router.post("/orders", orderController.placeOrder);
-router.get("/orders/my", orderController.getMyOrders);
-router.get("/orders/:id", orderController.getOrderById);
-router.put("/orders/:id/cancel", orderController.cancelOrder);
-router.put("/orders/:id/return", orderController.returnOrder);
-router.get("/orders/:id/invoice", orderController.getInvoice);
+router.post("/orders", protect, orderController.placeOrder);
+router.get("/orders/my", protect, orderController.getMyOrders);
+router.get("/orders/:id", protect, orderController.getOrderById);
+router.put("/orders/:id/cancel", protect, orderController.cancelOrder);
+router.put("/orders/:id/return", protect, orderController.returnOrder);
+router.get("/orders/:id/invoice", protect, orderController.getInvoice);
 
 // ─── ACCOUNT UTILS ────────────────────────────────────────────────────────────
 router.get("/account/download-data", authController.downloadData);
 
 // ─── PAYMENTS (STRIPE) ────────────────────────────────────────────────────────
-router.post("/payment/create-intent", paymentController.createPaymentIntent);
-router.post("/payment/order", paymentController.placeOrderAfterPayment);
+router.post("/payment/create-intent", protect, paymentController.createPaymentIntent);
+router.post("/payment/order", protect, paymentController.placeOrderAfterPayment);
 // Webhook needs raw body — handled in index.js
 
 // ─── ADDRESSES ────────────────────────────────────────────────────────────────

@@ -2,13 +2,13 @@ const mongoose = require("mongoose");
 
 const orderSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     items: [
       {
-        product: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
-        name: String,
-        price: Number,
-        quantity: Number,
+        product: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+        name: { type: String, required: true },
+        price: { type: Number, required: true, min: 0 },
+        quantity: { type: Number, required: true, min: 1 },
       },
     ],
     orderId: { type: String, unique: true },
@@ -30,19 +30,29 @@ const orderSchema = new mongoose.Schema(
       isGift: { type: Boolean, default: false },
       giftMessage: { type: String, default: "" },
     },
-    paymentMethod: { type: String, default: "cod" },
+    paymentMethod: { type: String, enum: ["cod", "upi", "card"], default: "cod" },
     paymentStatus: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
-    stripePaymentIntentId: String,
-    totalPrice: { type: Number, required: true },
+    // One order per PaymentIntent, so a single payment can never be reused.
+    stripePaymentIntentId: { type: String, unique: true, sparse: true },
+    refundPending: { type: Boolean, default: false },
+    // Price breakdown, all computed on the server
+    subtotal: { type: Number, min: 0 },
+    shippingCost: { type: Number, min: 0, default: 0 },
+    giftWrapCost: { type: Number, min: 0, default: 0 },
+    discount: { type: Number, min: 0, default: 0 },
+    couponCode: { type: String },
+    totalPrice: { type: Number, required: true, min: 0 },
     status: { 
       type: String, 
-      enum: ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned"], 
+      enum: ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned_requested", "returned"], 
       default: "pending" 
     },
     inventoryReserved: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
+
+orderSchema.index({ user: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Order", orderSchema);
 
