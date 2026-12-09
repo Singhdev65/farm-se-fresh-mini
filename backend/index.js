@@ -1,59 +1,65 @@
-const express = require("express");
-const mongoose = require("mongoose");
 const dotenv = require("dotenv");
-const path = require("path");
-const fs = require("fs");
 
 dotenv.config();
 
-const { applySecurity, notFound, errorHandler } = require("./middleware/security");
+const mongoose = require("mongoose");
+const logger = require("./config/logger");
+const { validateEnv } = require("./config/env");
 
-const app = express();
-
-// Validate Environment
-const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
-if (!MONGO_URI) {
-  console.error("❌ CRITICAL ERROR: MONGO_URI is not defined in environment variables.");
+const { errors, warnings } = validateEnv();
+warnings.forEach((w) => logger.warn(w));
+if (errors.length) {
+  errors.forEach((e) => logger.fatal(e));
+  logger.fatal("Invalid configuration. See backend/.env.example.");
   process.exit(1);
 }
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir);
+const app = require("./app");
 
-// Stripe webhook needs raw body — must be before json parser
-const paymentController = require("./controllers/paymentController");
-app.post(
-  "/payment/webhook",
-  express.raw({ type: "application/json" }),
-  paymentController.handleWebhook
-);
+const PORT = Number(process.env.PORT) || 5000;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+let server;
 
-// Headers, CORS, rate limit, JSON body, injection guard
-applySecurity(app);
+const start = async () => {
+  // Accept traffic only once the database is reachable.
+  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10_000 });
+  logger.info("MongoDB connected");
+  mongoose.connection.on("disconnected", () => logger.error("MongoDB disconnected"));
+  mongoose.connection.on("reconnected", () => logger.info("MongoDB reconnected"));
 
-// Static uploads
-app.use("/uploads", express.static(uploadsDir, {
-  dotfiles: "deny",
-  index: false,
-  setHeaders: (res) => res.set("Content-Security-Policy", "default-src 'none'; img-src 'self'"),
-}));
+  server = app.listen(PORT, () => logger.info(`Server running on port ${PORT}`));
+  // Slightly above typical load balancer idle timeouts to avoid 502s on reused connections.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+};
 
-// Routes
-const routes = require("./routes");
-app.use("/", routes);
+const shutdown = (signal, code = 0) => {
+  logger.info(`${signal} received, shutting down`);
+  const force = setTimeout(() => {
+    logger.error("Shutdown timed out, forcing exit");
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  force.unref();
 
-app.use(notFound);
-app.use(errorHandler);
+  const closeServer = server ? new Promise((resolve) => server.close(resolve)) : Promise.resolve();
+  closeServer
+    .then(() => mongoose.connection.close())
+    .then(() => process.exit(code))
+    .catch((err) => {
+      logger.error(err, "Error during shutdown");
+      process.exit(1);
+    });
+};
 
-// Connect MongoDB
-mongoose
-  .connect(MONGO_URI)
-  .then(() => console.log("✅ MongoDB connected"))
-  .catch((err) => console.error("❌ MongoDB connection failed:", err));
-
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => logger.error({ err: reason }, "Unhandled promise rejection"));
+process.on("uncaughtException", (err) => {
+  logger.fatal(err, "Uncaught exception");
+  shutdown("uncaughtException", 1);
 });
 
+start().catch((err) => {
+  logger.fatal(err, "Failed to start");
+  process.exit(1);
+});

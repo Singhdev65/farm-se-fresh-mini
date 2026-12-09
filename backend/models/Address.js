@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 
 const addressSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     label: { type: String, default: "Home", maxlength: 30 }, // Home, Work, Other
     name: { type: String, required: true },
     phone: { type: String, required: true },

@@ -49,7 +49,7 @@ const hideServerErrors = (req, res, next) => {
   const json = res.json.bind(res);
   res.json = (body) => {
     if (res.statusCode >= 500 && isProd()) {
-      console.error(`[${req.method} ${req.originalUrl}] ${res.statusCode}:`, body?.message ?? body);
+      (req.log || console).error({ responseMessage: body?.message ?? body }, "Server error response hidden from client");
       return json({ message: "Something went wrong. Please try again." });
     }
     return json(body);
@@ -115,7 +115,7 @@ const errorHandler = (err, req, res, next) => {
     message = err.message;
   }
 
-  if (status >= 500) console.error(`[${req.method} ${req.originalUrl}]`, err);
+  if (status >= 500) (req.log || console).error({ err }, "Unhandled error");
   if (res.headersSent) return;
   res.status(status).json({ message });
 };
