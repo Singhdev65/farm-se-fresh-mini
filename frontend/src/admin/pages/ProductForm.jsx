@@ -4,6 +4,8 @@ import { ArrowLeft, ImagePlus, Loader2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import api, { errorMessage, uploadImage } from "../api";
 import { useSite } from "../../site/context";
+import { OptionsEditor, AttributesEditor } from "../components/ProductOptions";
+import { buildVariants, optionsFromProduct, optionsToBody } from "../productOptions";
 import useCategories from "../useAdminCategories";
 import { PageHeader, Card, Spinner, Field } from "../ui";
 import { inputClass, buttonClass } from "../styles";
@@ -11,6 +13,7 @@ import { inputClass, buttonClass } from "../styles";
 const EMPTY = {
   name: "", sku: "", price: "", unit: "", category: "", stock: "0", discount: "0",
   brand: "", tags: "", description: "", image: "", images: [], isApproved: true, taxRate: "", hsnCode: "",
+  options: [], variants: [], attributes: [],
   flashSale: { isActive: false, discountPrice: "", startTime: "", endTime: "" },
 };
 
@@ -31,6 +34,7 @@ const fromProduct = (p) => ({
   stock: String(p.stock ?? 0),
   discount: String(p.discount ?? 0),
   tags: (p.tags || []).join(", "),
+  ...optionsFromProduct(p),
   images: p.images || [],
   isApproved: p.isApproved !== false,
   flashSale: {
@@ -114,6 +118,8 @@ export default function ProductForm() {
       isApproved: form.isApproved,
     };
     if (isNew && !body.sku) delete body.sku;
+    Object.assign(body, optionsToBody(form));
+    if (body.variants.length) delete body.stock; // the server adds up the variants
     if (site.tax.enabled) {
       // Blank rate means "use the store default" (sent as null so an edit can clear it).
       body.taxRate = form.taxRate === "" ? null : form.taxRate;
@@ -200,6 +206,26 @@ export default function ProductForm() {
             </Field>
           </Card>
 
+          <OptionsEditor
+            options={form.options}
+            variants={form.variants}
+            currency={site.currency.code}
+            suggestions={site.catalog.optionSuggestions}
+            onChange={(patch) =>
+              setForm((f) => {
+                const next = { ...f, ...patch };
+                if (patch.options) next.variants = buildVariants(patch.options, f.variants);
+                return next;
+              })
+            }
+          />
+
+          <AttributesEditor
+            attributes={form.attributes}
+            suggestions={site.catalog.attributeSuggestions}
+            onChange={(attributes) => setForm((f) => ({ ...f, attributes }))}
+          />
+
           {site.features.flashSales && (
             <Card className="p-5 space-y-4">
               <label className="flex items-center gap-2 font-semibold text-gray-900">
@@ -232,8 +258,14 @@ export default function ProductForm() {
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label={`Price (${site.currency.code}) *`}><input required type="number" min="0" step="0.01" className={inputClass} value={form.price} onChange={set("price")} /></Field>
-              <Field label="Unit" hint="e.g. 1 kg, 250g, each"><input className={inputClass} value={form.unit} onChange={set("unit")} maxLength={40} /></Field>
-              <Field label="Stock *"><input required type="number" min="0" step="1" className={inputClass} value={form.stock} onChange={set("stock")} /></Field>
+              <Field label="Unit" hint={site.catalog.showUnit ? "Shown after the price, e.g. 1 kg, each" : "Not shown in this shop"}><input className={inputClass} value={form.unit} onChange={set("unit")} maxLength={40} /></Field>
+              {form.variants.length > 0 ? (
+                <Field label="Stock" hint="Set per variant under Options">
+                  <input disabled className={inputClass} value={form.variants.reduce((s, v) => s + (Number(v.stock) || 0), 0)} />
+                </Field>
+              ) : (
+                <Field label="Stock *"><input required type="number" min="0" step="1" className={inputClass} value={form.stock} onChange={set("stock")} /></Field>
+              )}
               <Field label="Discount %" hint="Shown as a sale badge"><input type="number" min="0" max="100" className={inputClass} value={form.discount} onChange={set("discount")} /></Field>
             </div>
             {site.tax.enabled && (
@@ -241,9 +273,11 @@ export default function ProductForm() {
                 <Field label={`${site.tax.label} rate %`} hint={`Blank uses the store default (${site.tax.defaultRate}%)`}>
                   <input type="number" min="0" max="100" step="0.01" className={inputClass} value={form.taxRate} onChange={set("taxRate")} />
                 </Field>
-                <Field label="HSN code" hint="Printed on tax invoices">
-                  <input className={inputClass} value={form.hsnCode} onChange={set("hsnCode")} maxLength={10} pattern="[0-9A-Za-z]*" />
-                </Field>
+                {/GST/i.test(site.tax.label) && (
+                  <Field label="HSN code" hint="Printed on tax invoices">
+                    <input className={inputClass} value={form.hsnCode} onChange={set("hsnCode")} maxLength={10} pattern="[0-9A-Za-z]*" />
+                  </Field>
+                )}
               </div>
             )}
             <label className="flex items-center gap-2 text-sm text-gray-700">

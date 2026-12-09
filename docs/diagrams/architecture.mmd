@@ -1,0 +1,32 @@
+flowchart TB
+  subgraph Clients
+    C[Customer<br/><small>browser or phone</small>]
+    O[Store owner<br/><small>/admin</small>]
+  end
+  subgraph Vendor["One deployment per vendor"]
+    W["Web app · React 19 + Vite<br/><small>storefront, cart, checkout, admin panel<br/>branding and wording from GET /store</small>"]
+    subgraph API["API · Node.js + Express 5"]
+      CAT[Catalog<br/><small>products, options, details, CSV</small>]
+      PRI[Pricing and tax<br/><small>server quote, coupons, GST / sales tax</small>]
+      ORD[Orders and stock<br/><small>reserve, cancel, refund</small>]
+      ACC[Accounts<br/><small>JWT, email OTP, 2FA, roles</small>]
+      INV[Invoices<br/><small>sequential tax invoices</small>]
+      EM[Email<br/><small>templates from config</small>]
+    end
+    DB[(MongoDB)]
+    S3[(Image storage<br/><small>S3 / R2 / Spaces / disk</small>)]
+    CFG[/Vendor settings<br/><small>store.config.json + .env</small>/]
+  end
+  ST[Stripe<br/><small>cards</small>]
+  MP[Email provider<br/><small>SMTP, Resend, SendGrid, Postmark</small>]
+  G[Google sign-in<br/><small>optional</small>]
+  C -- HTTPS --> W
+  O -- HTTPS --> W
+  W -- JSON API --> API
+  API --> DB
+  CAT -- uploads --> S3
+  CFG -. read at start .-> API
+  ORD -- payments, refunds --> ST
+  W -. card form .-> ST
+  EM --> MP
+  W -.-> G

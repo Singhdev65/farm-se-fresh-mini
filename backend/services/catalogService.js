@@ -37,6 +37,36 @@ const optionalText = (max) => z.string().trim().max(max);
 const list = (item) =>
   z.preprocess((v) => (typeof v === "string" ? v.split("|").map((s) => s.trim()).filter(Boolean) : v), z.array(item));
 
+const blankToUndefined = (v) => (v === "" || v === null ? undefined : v);
+const objectId = z.string().regex(/^[0-9a-f]{24}$/i, "must be an id");
+const optionValue = z.string().trim().min(1, "is required").max(40);
+
+// Product options and variants (sizes, colours...). Cross-checks are in checkVariants.
+const optionsSchema = z
+  .array(z.object({ name: z.string().trim().min(1, "is required").max(30), values: z.array(optionValue).min(1, "needs at least one value").max(50) }).strict())
+  .max(3, "at most 3 options");
+const variantSchema = z
+  .object({
+    _id: objectId.optional(),
+    sku: z.preprocess(blankToUndefined, z.string().trim().max(64).optional()),
+    options: z.array(optionValue),
+    price: z.preprocess(blankToUndefined, z.coerce.number().finite().min(0).optional()),
+    stock: z.preprocess((v) => (v === "" || v === undefined ? 0 : v), z.coerce.number().int("must be a whole number").min(0)),
+    image: imageUrl.optional(),
+  })
+  .strict();
+// "Author=Jane Doe|ISBN=978..." in CSV, or an array of { name, value }.
+const attributesSchema = z.preprocess(
+  (v) =>
+    typeof v === "string"
+      ? v.split("|").map((pair) => pair.trim()).filter(Boolean).map((pair) => {
+          const at = pair.indexOf("=");
+          return at === -1 ? { name: pair, value: "" } : { name: pair.slice(0, at).trim(), value: pair.slice(at + 1).trim() };
+        })
+      : v,
+  z.array(z.object({ name: z.string().trim().min(1, "is required").max(40), value: z.string().trim().max(500) }).strict()).max(30, "at most 30 details")
+);
+
 // Shared by the admin API (JSON) and CSV import (strings), so numbers are coerced.
 const productFields = {
   name: z.string().trim().min(1, "is required").max(200),
@@ -56,6 +86,9 @@ const productFields = {
   // Empty = use the store's default rate.
   taxRate: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().min(0).max(100).nullable()),
   hsnCode: z.string().trim().regex(/^[0-9A-Za-z]{0,10}$/, "must be up to 10 letters or digits"),
+  options: optionsSchema,
+  variants: z.array(variantSchema).max(250, "at most 250 variants"),
+  attributes: attributesSchema,
   // Not in CSV; set from the admin panel.
   flashSale: z
     .object({
@@ -69,7 +102,7 @@ const productFields = {
     .refine((f) => !f.startTime || !f.endTime || f.endTime > f.startTime, "must end after it starts"),
 };
 
-const DEFAULTS = { unit: "", image: "", images: [], brand: "", tags: [], description: "", stock: 0, discount: 0 };
+const DEFAULTS = { unit: "", image: "", images: [], brand: "", tags: [], description: "", stock: 0, discount: 0, options: [], variants: [], attributes: [] };
 
 const productCreate = z.object(productFields).partial().required({ name: true, price: true, category: true }).strict();
 const productUpdate = z.object(productFields).partial().strict();
@@ -97,8 +130,55 @@ const validate = (schema, data) => {
   return result.data;
 };
 
-const validateProduct = (data, { partial = false } = {}) =>
-  partial ? validate(productUpdate, data) : { ...DEFAULTS, ...validate(productCreate, data) };
+const key = (s) => String(s).trim().toLowerCase();
+
+/**
+ * Check options and variants agree, and set stock to the variant total.
+ * Returns an error message, or null. Mutates fields.stock.
+ */
+const checkVariants = (fields) => {
+  const hasOptions = fields.options !== undefined;
+  const hasVariants = fields.variants !== undefined;
+  if (!hasOptions && !hasVariants) return null;
+  if (hasOptions !== hasVariants) return "options and variants must be sent together";
+  const { options, variants } = fields;
+  if (options.length === 0) return variants.length ? "variants need options" : null;
+  if (variants.length === 0) return "add at least one variant for these options";
+
+  const names = new Set();
+  for (const o of options) {
+    if (names.has(key(o.name))) return `option "${o.name}" is listed twice`;
+    names.add(key(o.name));
+    if (new Set(o.values.map(key)).size !== o.values.length) return `option "${o.name}" has a repeated value`;
+  }
+  const combos = new Set();
+  const skus = new Set();
+  for (const v of variants) {
+    if (v.options.length !== options.length) return `each variant needs a value for ${options.map((o) => o.name).join(", ")}`;
+    for (let i = 0; i < options.length; i++) {
+      // Use the option's own spelling so "black" and "Black" match.
+      const match = options[i].values.find((val) => key(val) === key(v.options[i]));
+      if (!match) return `"${v.options[i]}" is not a ${options[i].name} value`;
+      v.options[i] = match;
+    }
+    const combo = v.options.map(key).join("\u0000");
+    if (combos.has(combo)) return `variant ${v.options.join(" / ")} is listed twice`;
+    combos.add(combo);
+    if (v.sku) {
+      if (skus.has(key(v.sku))) return `variant sku "${v.sku}" is used twice`;
+      skus.add(key(v.sku));
+    }
+  }
+  fields.stock = variants.reduce((sum, v) => sum + v.stock, 0);
+  return null;
+};
+
+const validateProduct = (data, { partial = false } = {}) => {
+  const fields = partial ? validate(productUpdate, data) : { ...DEFAULTS, ...validate(productCreate, data) };
+  const problem = checkVariants(fields);
+  if (problem) throw new CatalogError(problem);
+  return fields;
+};
 const validateCategory = (data, { partial = false } = {}) => validate(partial ? categoryUpdate : categoryCreate, data);
 
 // Find a category by name (any case). Optionally create it.
@@ -130,7 +210,11 @@ const createCategory = async (data) => {
 
 // ─── CSV ──────────────────────────────────────────────────────────────────────
 
-const CSV_COLUMNS = ["sku", "name", "price", "unit", "category", "stock", "discount", "brand", "description", "image", "images", "tags", "archived", "taxRate", "hsnCode"];
+const PRODUCT_COLUMNS = ["sku", "name", "price", "unit", "category", "stock", "discount", "brand", "description", "image", "images", "tags", "archived", "taxRate", "hsnCode", "attributes"];
+// One row per variant: rows that share a sku are one product with options.
+const VARIANT_COLUMNS = ["optionNames", "option1", "option2", "option3", "variantSku", "variantPrice", "variantStock", "variantImage"];
+const CSV_COLUMNS = [...PRODUCT_COLUMNS, ...VARIANT_COLUMNS];
+const COLUMN_BY_LOWER = new Map(CSV_COLUMNS.map((c) => [c.toLowerCase(), c]));
 
 // Spreadsheet apps run cells that start with = + - @ as formulas. Exported
 // text cells like that get a leading apostrophe, which import removes again.
@@ -142,7 +226,7 @@ const parseCsv = (text) => {
   let rows;
   try {
     rows = parse(text, {
-      columns: (header) => header.map((h) => String(h).trim().toLowerCase()),
+      columns: (header) => header.map((h) => COLUMN_BY_LOWER.get(String(h).trim().toLowerCase()) || String(h).trim()),
       skip_empty_lines: true,
       trim: true,
       bom: true,
@@ -161,11 +245,15 @@ const parseCsv = (text) => {
   return rows;
 };
 
-// Validate every row. Returns { valid: [{ line, sku, fields, provided }], errors: [{ line, sku, message }] }.
+const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]));
+
+// Validate every row. Rows that share a sku and fill in option1 are one product
+// with variants; product columns are read from the first of them.
+// Returns { valid: [{ line, sku, fields, provided }], errors: [{ line, sku, message }] }.
 const checkRows = (rows) => {
   const valid = [];
   const errors = [];
-  const seen = new Map();
+  const groups = new Map();
   rows.forEach((raw, i) => {
     const line = i + 2; // header is line 1
     // Blank cells mean "leave as is" on update, so only send what was filled in.
@@ -175,13 +263,58 @@ const checkRows = (rows) => {
         .map(([k, v]) => [k, unescapeCell(v)])
     );
     if (!provided.sku) return errors.push({ line, sku: "", message: "sku is required for import" });
-    const result = productCreate.safeParse(provided);
-    if (!result.success) return errors.push({ line, sku: provided.sku, message: formatIssues(result.error) });
-    const key = result.data.sku.toLowerCase();
-    if (seen.has(key)) return errors.push({ line, sku: provided.sku, message: `duplicate sku (also on line ${seen.get(key)})` });
-    seen.set(key, line);
-    valid.push({ line, sku: result.data.sku, fields: result.data, provided: Object.keys(provided) });
+    const k = provided.sku.trim().toLowerCase();
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ line, provided });
   });
+
+  for (const group of groups.values()) {
+    const [{ line, provided: first }] = group;
+    const variantRows = group.filter((r) => r.provided.option1 !== undefined);
+    if (variantRows.length === 0) {
+      // Plain products: the first row counts, any repeat is an error.
+      for (const dup of group.slice(1)) errors.push({ line: dup.line, sku: first.sku, message: `duplicate sku (also on line ${line})` });
+    } else if (variantRows.length !== group.length) {
+      const dup = group.find((r) => r.provided.option1 === undefined);
+      errors.push({ line: dup.line, sku: first.sku, message: `rows for a product with options all need option1 (sku also on line ${line})` });
+      continue;
+    }
+    const data = pick(first, PRODUCT_COLUMNS);
+    if (variantRows.length) {
+      const namesCell = group.map((r) => r.provided.optionNames).find(Boolean);
+      if (!namesCell) {
+        errors.push({ line, sku: first.sku, message: "optionNames is required for products with option1 (e.g. Size|Colour)" });
+        continue;
+      }
+      const names = namesCell.split("|").map((n) => n.trim()).filter(Boolean);
+      data.options = names.map((name, i) => ({
+        name,
+        values: [...new Map(variantRows.map((r) => r.provided[`option${i + 1}`]).filter(Boolean).map((v) => [v.trim().toLowerCase(), v.trim()])).values()],
+      }));
+      data.variants = variantRows.map(({ provided: r }) => ({
+        sku: r.variantSku,
+        options: names.map((_, i) => r[`option${i + 1}`] ?? ""),
+        price: r.variantPrice,
+        stock: r.variantStock,
+        image: r.variantImage,
+      }));
+    }
+    const result = productCreate.safeParse(data);
+    if (!result.success) {
+      errors.push({ line, sku: first.sku, message: formatIssues(result.error) });
+      continue;
+    }
+    const problem = checkVariants(result.data);
+    if (problem) {
+      errors.push({ line, sku: first.sku, message: problem });
+      continue;
+    }
+    const providedKeys = Object.keys(data);
+    if (variantRows.length) providedKeys.push("stock");
+    valid.push({ line, sku: result.data.sku, fields: result.data, provided: [...new Set(providedKeys)] });
+  }
+  valid.sort((a, b) => a.line - b.line);
+  errors.sort((a, b) => a.line - b.line);
   return { valid, errors };
 };
 
@@ -195,7 +328,7 @@ const importProductsCsv = async (text, { dryRun = false, allowPartial = false, c
   const { valid, errors } = checkRows(rows);
 
   const skus = valid.map((r) => r.sku);
-  const existing = await Product.find({ sku: { $in: skus } }).select("_id sku").lean();
+  const existing = await Product.find({ sku: { $in: skus } }).select("_id sku variants").lean();
   const bySku = new Map(existing.map((p) => [p.sku, p]));
 
   const categoryNames = [...new Map(valid.map((r) => [categoryKey(r.fields.category), r.fields.category])).values()];
@@ -230,6 +363,11 @@ const importProductsCsv = async (text, { dryRun = false, allowPartial = false, c
     const category = knownKeys.get(categoryKey(r.fields.category)) || r.fields.category;
     if (bySku.has(r.sku)) {
       const set = Object.fromEntries(r.provided.map((k) => [k, r.fields[k]]));
+      if (set.variants) {
+        // Keep variant ids (carts point at them) when the same combination comes back.
+        const ids = new Map((bySku.get(r.sku).variants || []).map((v) => [v.options.join("\u0000").toLowerCase(), v._id]));
+        set.variants = set.variants.map((v) => ({ ...v, _id: ids.get(v.options.join("\u0000").toLowerCase()) }));
+      }
       if (set.category) set.category = category;
       return { updateOne: { filter: { sku: r.sku }, update: { $set: set } } };
     }
@@ -241,17 +379,28 @@ const importProductsCsv = async (text, { dryRun = false, allowPartial = false, c
 
 const exportProductsCsv = async ({ includeArchived = true } = {}) => {
   const products = await Product.find(includeArchived ? {} : { archived: { $ne: true } })
-    .select(CSV_COLUMNS.join(" "))
+    .select([...PRODUCT_COLUMNS, "options", "variants"].join(" "))
     .sort({ category: 1, name: 1 })
     .lean();
-  const records = products.map((p) => {
+  const records = products.flatMap((p) => {
     const row = {
       ...p,
       images: (p.images || []).join("|"),
       tags: (p.tags || []).join("|"),
       archived: p.archived ? "true" : "false",
+      attributes: (p.attributes || []).map((a) => `${a.name}=${a.value}`).join("|"),
     };
-    return Object.fromEntries(CSV_COLUMNS.map((c) => [c, escapeCell(row[c] ?? "")]));
+    // One row per variant, product columns repeated.
+    const variants = p.variants?.length ? p.variants : [null];
+    return variants.map((v) => {
+      const out = { ...row };
+      if (v) {
+        out.optionNames = p.options.map((o) => o.name).join("|");
+        v.options.forEach((val, i) => (out[`option${i + 1}`] = val));
+        Object.assign(out, { variantSku: v.sku, variantPrice: v.price, variantStock: v.stock, variantImage: v.image });
+      }
+      return Object.fromEntries(CSV_COLUMNS.map((c) => [c, escapeCell(out[c] ?? "")]));
+    });
   });
   return stringify(records, { header: true, columns: CSV_COLUMNS, cast: { number: String } });
 };

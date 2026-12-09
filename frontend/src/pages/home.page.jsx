@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ProductCard from "../components/product";
-import { ArrowRight, Leaf, ShieldCheck, Truck, Star, ChevronRight } from "lucide-react";
+import { ArrowRight, BadgeCheck, ShieldCheck, Truck, Star, ChevronRight } from "lucide-react";
 import { useSite, usePrice } from "../site/context";
 import useCategories from "../site/useCategories";
 
@@ -46,7 +46,7 @@ const Home = () => {
     threshold !== null
       ? { icon: Truck, title: "Free Delivery", desc: `On orders above ${price(threshold)}`, color: "text-blue-600 bg-blue-50" }
       : { icon: Truck, title: "Fast Delivery", desc: site.shipping.deliveryEstimate || "To your door", color: "text-blue-600 bg-blue-50" },
-    copy.perk2Title && { icon: Leaf, title: copy.perk2Title, desc: copy.perk2Text, color: "text-green-600 bg-green-50" },
+    copy.perk2Title && { icon: BadgeCheck, title: copy.perk2Title, desc: copy.perk2Text, color: "text-green-600 bg-green-50" },
     copy.perk3Title && { icon: ShieldCheck, title: copy.perk3Title, desc: copy.perk3Text, color: "text-purple-600 bg-purple-50" },
   ].filter(Boolean);
 

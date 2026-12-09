@@ -19,7 +19,7 @@ const renderInvoice = (order, store) => {
     .map(
       (i) => `
         <tr>
-          <td>${e(i.name)}</td>
+          <td>${e(i.name)}${i.variantLabel ? ` <span class="muted">(${e(i.variantLabel)})</span>` : ""}${i.sku ? `<br><span class="muted">SKU ${e(i.sku)}</span>` : ""}</td>
           ${tax ? `<td>${e(i.hsnCode || "")}</td>` : ""}
           <td class="num">${e(i.quantity)}</td>
           <td class="num">${money(i.price)}</td>
@@ -51,6 +51,7 @@ const renderInvoice = (order, store) => {
   <title>Invoice ${e(order.invoiceNumber || order.orderId || order._id)}</title>
   <style>
     body { font-family: 'Inter', Arial, sans-serif; padding: 40px; color: #333; }
+    .muted { color: #6b7280; font-size: 12px; }
     .header { display: flex; justify-content: space-between; border-bottom: 2px solid #eee; padding-bottom: 20px; }
     .logo { font-size: 24px; font-weight: bold; color: ${brand}; }
     .invoice-details { text-align: right; }

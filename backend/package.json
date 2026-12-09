@@ -9,7 +9,8 @@
     "build": "echo 'No build step required for backend'",
     "test": "node --test test/*.test.js",
     "seed": "node scripts/seed.js",
-    "set-admin": "node scripts/set-admin.js"
+    "set-admin": "node scripts/set-admin.js",
+    "e2e": "node scripts/e2e.js"
   },
   "keywords": [],
   "author": "",

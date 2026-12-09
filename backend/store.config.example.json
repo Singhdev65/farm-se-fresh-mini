@@ -97,7 +97,9 @@
     "newsletterPrompt": "New roasts in your inbox",
     "searchPlaceholder": "Search coffee...",
     "welcomeEmail": "Your first bag is on us when you spend $40.",
-    "checkoutNote": "Every bag is roasted after you order and ships within 48 hours."
+    "checkoutNote": "Every bag is roasted after you order and ships within 48 hours.",
+    "stateLabel": "State",
+    "postalCodeLabel": "ZIP code"
   },
   "emails": {
     "fromName": "Bloom & Bean",

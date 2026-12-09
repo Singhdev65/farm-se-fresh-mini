@@ -38,7 +38,10 @@ const isFlashSaleLive = (product, now = new Date()) => {
 const unitPrice = (product, now) =>
   isFlashSaleLive(product, now) ? product.flashSale.discountPrice : product.price;
 
-// Validate and merge [{ product, quantity }] from the request.
+// "8 / Black" for a variant.
+const variantLabel = (variant) => (variant?.options || []).join(" / ");
+
+// Validate and merge [{ product, variant?, quantity }] from the request.
 const normalizeItems = (items) => {
   if (!Array.isArray(items) || items.length === 0) throw new PricingError("Your cart is empty");
   if (items.length > MAX_LINES) throw new PricingError("Too many items in one order");
@@ -46,17 +49,22 @@ const normalizeItems = (items) => {
   const merged = new Map();
   for (const item of items) {
     const id = String(item?.product ?? "");
+    const variant = item?.variant === undefined || item?.variant === null || item?.variant === "" ? null : String(item.variant);
     const qty = item?.quantity;
     if (!mongoose.Types.ObjectId.isValid(id)) throw new PricingError("Invalid product in cart");
+    if (variant !== null && !mongoose.Types.ObjectId.isValid(variant)) throw new PricingError("Invalid product option in cart");
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY_PER_ITEM) {
       throw new PricingError(`Quantity must be a whole number between 1 and ${MAX_QTY_PER_ITEM}`);
     }
-    merged.set(id, (merged.get(id) || 0) + qty);
+    const key = `${id}:${variant || ""}`;
+    const line = merged.get(key) || { product: id, ...(variant && { variant }), quantity: 0 };
+    line.quantity += qty;
+    merged.set(key, line);
   }
-  for (const qty of merged.values()) {
-    if (qty > MAX_QTY_PER_ITEM) throw new PricingError(`Quantity must be at most ${MAX_QTY_PER_ITEM}`);
+  for (const line of merged.values()) {
+    if (line.quantity > MAX_QTY_PER_ITEM) throw new PricingError(`Quantity must be at most ${MAX_QTY_PER_ITEM}`);
   }
-  return [...merged].map(([product, quantity]) => ({ product, quantity }));
+  return [...merged.values()];
 };
 
 const computeCouponDiscount = (coupon, subtotal, now = new Date()) => {
@@ -87,17 +95,29 @@ const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCo
   const speed = speedId === undefined ? store.shipping.speeds[0] : shippingSpeed(String(speedId), store);
   if (!speed) throw new PricingError("Invalid shipping speed");
 
-  const products = await Product.find({ _id: { $in: lines.map((l) => l.product) } })
-    .select("name price stock flashSale isApproved archived taxRate hsnCode")
+  const products = await Product.find({ _id: { $in: [...new Set(lines.map((l) => l.product))] } })
+    .select("name sku price stock flashSale isApproved archived taxRate hsnCode variants")
     .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const now = new Date();
-  const pricedItems = lines.map(({ product, quantity }) => {
+  const pricedItems = lines.map(({ product, variant: variantId, quantity }) => {
     const p = byId.get(product);
     if (!p || p.isApproved === false || p.archived === true) throw new PricingError("A product in your cart is no longer available");
+    const base = { product: p._id, name: p.name, quantity, taxRate: p.taxRate, hsnCode: p.hsnCode };
+    if (p.variants?.length) {
+      if (!variantId) throw new PricingError(`Choose ${p.name} options before checking out`);
+      const v = p.variants.find((x) => String(x._id) === variantId);
+      if (!v) throw new PricingError(`The option you chose for ${p.name} is no longer available`);
+      const label = variantLabel(v);
+      if (v.stock < quantity) throw new PricingError(`Insufficient stock for ${p.name} (${label})`, 409);
+      // A live flash sale prices every variant; otherwise a variant's own price wins.
+      const price = isFlashSaleLive(p, now) ? p.flashSale.discountPrice : typeof v.price === "number" ? v.price : p.price;
+      return { ...base, variant: v._id, variantLabel: label, sku: v.sku || p.sku || undefined, price: round2(price) };
+    }
+    if (variantId) throw new PricingError(`${p.name} has no options to choose`);
     if (p.stock < quantity) throw new PricingError(`Insufficient stock for ${p.name}`, 409);
-    return { product: p._id, name: p.name, price: round2(unitPrice(p, now)), quantity, taxRate: p.taxRate, hsnCode: p.hsnCode };
+    return { ...base, sku: p.sku || undefined, price: round2(unitPrice(p, now)) };
   });
 
   const subtotal = round2(pricedItems.reduce((s, i) => s + i.price * i.quantity, 0));
@@ -156,4 +176,5 @@ module.exports = {
   computeCouponDiscount,
   isFlashSaleLive,
   toMinorUnits,
+  variantLabel,
 };

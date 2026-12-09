@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><style>
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#fff;color:#1b1f24}
+#c{position:relative;width:1180px;height:720px}
+.b{position:absolute;border:1.5px solid #9db8f2;background:#eef4ff;border-radius:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:15px;font-weight:600;box-sizing:border-box;padding:6px}
+.b small{font-weight:400;font-size:12px;color:#4b5563;margin-top:3px}
+.x{background:#f2f4f7;border-color:#b8c0cc}
+.d{background:#f3eeff;border-color:#b9a6f0}
+.g{position:absolute;border:1.5px dashed #b8c0cc;border-radius:14px;background:#fafbfc}
+.gt{position:absolute;font-size:13px;font-weight:700;color:#5a626e;text-transform:uppercase;letter-spacing:.05em}
+.api{position:absolute;border:1.5px solid #d5dae1;border-radius:12px;background:#f7f8fa}
+h1{position:absolute;left:30px;top:6px;font-size:22px;margin:0}
+svg{position:absolute;left:0;top:0}
+.l{position:absolute;font-size:12px;color:#5a626e;background:#fff;padding:0 4px}
+</style></head><body><div id="c">
+<h1>Store template architecture</h1>
+<div class="g" style="left:20px;top:150px;width:880px;height:540px"></div>
+<div class="gt" style="left:36px;top:160px">One deployment per vendor</div>
+<div class="b x" style="left:180px;top:52px;width:180px;height:62px">Customer<small>browser or phone</small></div>
+<div class="b x" style="left:560px;top:52px;width:180px;height:62px">Store owner<small>admin panel at /admin</small></div>
+<div class="b" style="left:40px;top:190px;width:840px;height:70px">Web app · React 19 + Vite (static hosting)<small>storefront · product options · cart · checkout · admin panel · branding and wording from GET /store</small></div>
+<div class="api" style="left:40px;top:300px;width:840px;height:210px"></div>
+<div class="gt" style="left:56px;top:310px">API · Node.js + Express 5</div>
+<div class="b" style="left:60px;top:340px;width:250px;height:64px">Catalog<small>products, options, details, CSV</small></div>
+<div class="b" style="left:335px;top:340px;width:250px;height:64px">Pricing and tax<small>server quote, coupons, GST / sales tax</small></div>
+<div class="b" style="left:610px;top:340px;width:250px;height:64px">Orders and stock<small>reserve per variant, cancel, refund</small></div>
+<div class="b" style="left:60px;top:425px;width:250px;height:64px">Accounts<small>JWT, email OTP, 2FA, roles</small></div>
+<div class="b" style="left:335px;top:425px;width:250px;height:64px">Invoices<small>sequential tax invoices</small></div>
+<div class="b" style="left:610px;top:425px;width:250px;height:64px">Email<small>templates from the config</small></div>
+<div class="b d" style="left:80px;top:575px;width:200px;height:74px;border-radius:40px/14px">MongoDB<small>Atlas or self-hosted</small></div>
+<div class="b d" style="left:360px;top:575px;width:200px;height:74px;border-radius:40px/14px">Image storage<small>S3, R2, Spaces or disk</small></div>
+<div class="b d" style="left:640px;top:575px;width:220px;height:74px">Vendor settings<small>store.config.json + .env</small></div>
+<div class="b x" style="left:950px;top:190px;width:200px;height:62px">Google sign-in<small>optional</small></div>
+<div class="b x" style="left:950px;top:340px;width:200px;height:64px">Stripe<small>card payments, refunds</small></div>
+<div class="b x" style="left:950px;top:425px;width:200px;height:74px">Email provider<small>SMTP, Resend, SendGrid or Postmark</small></div>
+<svg width="1180" height="720"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a94a6"/></marker></defs>
+<g stroke="#8a94a6" stroke-width="1.6" fill="none" marker-end="url(#a)">
+<line x1="270" y1="114" x2="270" y2="188"/><line x1="650" y1="114" x2="650" y2="188"/>
+<line x1="460" y1="260" x2="460" y2="298"/>
+<line x1="180" y1="510" x2="180" y2="573"/><line x1="460" y1="510" x2="460" y2="573"/>
+<line x1="860" y1="372" x2="948" y2="372"/><line x1="860" y1="457" x2="948" y2="460"/>
+<line x1="750" y1="575" x2="750" y2="512" stroke-dasharray="6 4"/>
+<line x1="880" y1="221" x2="948" y2="221" stroke-dasharray="6 4"/>
+</g></svg>
+<div class="l" style="left:276px;top:140px">HTTPS</div><div class="l" style="left:656px;top:140px">HTTPS</div>
+<div class="l" style="left:466px;top:270px">JSON API</div>
+<div class="l" style="left:186px;top:532px">Mongoose</div><div class="l" style="left:466px;top:532px">image uploads</div>
+<div class="l" style="left:756px;top:532px">read at start</div>
+<div class="l" style="left:872px;top:350px">pay</div><div class="l" style="left:870px;top:437px">send</div>
+<div class="l" style="left:30px;top:696px">Solid: request or call · Dashed: read at start or optional · Gray: services the vendor signs up for</div>
+</div></body></html>

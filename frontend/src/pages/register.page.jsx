@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Leaf, ArrowRight, AlertCircle, CheckCircle, User, Mail, Phone, Lock } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle, User, Mail, Phone, Lock } from "lucide-react";
+import BrandMark from "../components/app/BrandMark";
 import { useDispatch } from "react-redux";
 import { registerUser, verifyRegisterOTP, googleLogin } from "../store/slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
+
+const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 import toast from "react-hot-toast";
 import { useSite } from "../site/context";
 
@@ -76,7 +79,7 @@ export default function RegisterPage() {
           {/* Header */}
           <div className="bg-gradient-to-br from-primary-800 to-primary-700 px-8 py-8 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-white/10 rounded-2xl mb-4">
-              <Leaf className="h-8 w-8 text-white" />
+              <BrandMark />
             </div>
             {/* Steps indicator */}
             <div className="flex items-center justify-center gap-3 mb-3">
@@ -142,14 +145,18 @@ export default function RegisterPage() {
                     {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <>Create Account <ArrowRight className="h-4 w-4" /></>}
                   </button>
                 </form>
-                <div className="flex items-center gap-3 my-5">
-                  <div className="flex-1 h-px bg-gray-200" />
-                  <span className="text-xs text-gray-400 font-medium">OR SIGN UP WITH</span>
-                  <div className="flex-1 h-px bg-gray-200" />
-                </div>
-                <div className="flex justify-center">
-                  <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Google sign-up failed")} theme="outline" size="large" shape="pill" />
-                </div>
+                {GOOGLE_ENABLED && (
+                  <>
+                    <div className="flex items-center gap-3 my-5">
+                      <div className="flex-1 h-px bg-gray-200" />
+                      <span className="text-xs text-gray-400 font-medium">OR SIGN UP WITH</span>
+                      <div className="flex-1 h-px bg-gray-200" />
+                    </div>
+                    <div className="flex justify-center">
+                      <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Google sign-up failed")} theme="outline" size="large" shape="pill" />
+                    </div>
+                  </>
+                )}
                 <p className="text-center text-sm text-gray-500 mt-5">
                   Already have an account? <Link to="/login" className="text-primary-700 font-semibold">Sign In</Link>
                 </p>

@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Leaf, ArrowRight, AlertCircle, Mail, Phone, Shield } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, AlertCircle, Mail, Phone, Shield } from "lucide-react";
+import BrandMark from "../components/app/BrandMark";
 import { useDispatch } from "react-redux";
 import { loginUser, sendLoginOTP, loginWithOTP, googleLogin, verify2FALogin } from "../store/slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
+
+const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 import toast from "react-hot-toast";
 import { useSite } from "../site/context";
 
@@ -145,7 +148,7 @@ export default function LoginPage() {
           {/* Header */}
           <div className="bg-gradient-to-br from-primary-800 to-primary-700 px-8 py-10 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-white/10 rounded-2xl mb-4">
-              <Leaf className="h-8 w-8 text-white" />
+              <BrandMark />
             </div>
             <h1 className="text-2xl font-display font-bold text-white mb-1">Welcome Back!</h1>
             <p className="text-primary-200 text-sm">Sign in to your {site.name} account</p>
@@ -234,6 +237,9 @@ export default function LoginPage() {
               </div>
             )}
 
+            {/* Google sign-in, only when the store has a Google client id */}
+            {GOOGLE_ENABLED && (
+              <>
             {/* Divider */}
             <div className="flex items-center gap-3 my-6">
               <div className="flex-1 h-px bg-gray-200" />
@@ -252,6 +258,9 @@ export default function LoginPage() {
                 text="signin_with"
               />
             </div>
+
+              </>
+            )}
 
             <p className="text-center text-sm text-gray-500 mt-6">
               Don't have an account?{" "}

@@ -12,6 +12,17 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One buyable version of a product, e.g. size 8 in black. `options` holds one
+// value per entry in product.options, in the same order.
+const variantSchema = new mongoose.Schema({
+  sku: { type: String, trim: true },
+  options: { type: [String], required: true },
+  // Unset uses the product price.
+  price: { type: Number, min: 0 },
+  stock: { type: Number, default: 0, min: 0 },
+  image: { type: String, default: "" },
+});
+
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -36,6 +47,18 @@ const productSchema = new mongoose.Schema(
     taxRate: { type: Number, min: 0, max: 100 },
     // HSN/SAC code printed on GST invoices.
     hsnCode: { type: String, default: "" },
+    // Choices the customer makes, e.g. [{ name: "Size", values: ["7", "8"] }, { name: "Colour", ... }].
+    // With options, stock is tracked per variant and product.stock is their total.
+    options: {
+      type: [{ _id: false, name: { type: String, required: true }, values: { type: [String], default: [] } }],
+      default: [],
+    },
+    variants: { type: [variantSchema], default: [] },
+    // Details shown on the product page, e.g. Author, ISBN, Material, Fit.
+    attributes: {
+      type: [{ _id: false, name: { type: String, required: true }, value: { type: String, default: "" } }],
+      default: [],
+    },
     reviews: [reviewSchema],
     rating: { type: Number, default: 0 },
     numReviews: { type: Number, default: 0 },
@@ -58,7 +81,13 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Keep the product total in step with its variants.
+productSchema.pre("validate", function syncVariantStock() {
+  if (this.variants?.length) this.stock = this.variants.reduce((s, v) => s + (v.stock || 0), 0);
+});
+
 productSchema.index({ category: 1, createdAt: -1 });
+productSchema.index({ "variants.sku": 1 });
 productSchema.index({ sku: 1 }, { unique: true, partialFilterExpression: { sku: { $type: "string" } } });
 productSchema.index({ "flashSale.isActive": 1, "flashSale.endTime": 1 });
 

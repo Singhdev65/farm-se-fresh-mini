@@ -157,7 +157,7 @@ test("admins can create, edit and archive products; shoppers cannot", async () =
   let updateArgs;
   Product.findByIdAndUpdate = (id, update) => {
     updateArgs = update;
-    return { select: async () => ({ _id: id, ...update.$set }) };
+    return { lean: async () => ({ _id: id, ...update.$set }) };
   };
 
   const app = require("../app");

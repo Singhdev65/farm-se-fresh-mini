@@ -93,7 +93,23 @@ export default function Orders() {
                     <td className="px-4 py-3">
                       <Link to={`/order/${o._id}`} className="font-medium text-primary-700 hover:underline">#{o.orderId || o._id.slice(-6)}</Link>
                       <p className="text-xs text-gray-400">{new Date(o.createdAt).toLocaleString()}</p>
-                      <p className="text-xs text-gray-400">{o.items.length} item(s)</p>
+                      <details className="text-xs text-gray-500 mt-1">
+                        <summary className="cursor-pointer select-none">{o.items.reduce((n, i) => n + i.quantity, 0)} item(s): packing list</summary>
+                        <ul className="mt-1 space-y-0.5">
+                          {o.items.map((i) => (
+                            <li key={i._id}>
+                              {i.quantity} × {i.name}{i.variantLabel ? ` (${i.variantLabel})` : ""}
+                              {i.sku && <span className="text-gray-400"> · {i.sku}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-2 text-gray-600">
+                          {[o.shippingAddress?.name, o.shippingAddress?.street, o.shippingAddress?.landmark, o.shippingAddress?.city, o.shippingAddress?.state, o.shippingAddress?.pincode].filter(Boolean).join(", ")}
+                          {o.shippingAddress?.phone ? ` · ${o.shippingAddress.phone}` : ""}
+                        </p>
+                        {o.deliverySlot && <p>Slot: {o.deliverySlot}</p>}
+                        {o.giftOptions?.isGift && <p>Gift{o.giftOptions.message ? `: "${o.giftOptions.message}"` : ""}</p>}
+                      </details>
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-gray-900">{o.shippingAddress?.name || o.user?.name}</p>

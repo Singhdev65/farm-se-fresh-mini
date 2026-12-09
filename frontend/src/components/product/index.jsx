@@ -1,26 +1,43 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
-import { addToCart, updateQuantity } from "../../store/slices/cartSlice";
+import { addToCart, updateQuantity, lineKey } from "../../store/slices/cartSlice";
 import { toggleWishlist } from "../../store/slices/wishlistSlice";
 import { Star, ShoppingCart, Plus, Minus, Eye, Heart, Clock } from "lucide-react";
 import toast from "react-hot-toast";
-import { usePrice } from "../../site/context";
+import { usePrice, useSite } from "../../site/context";
 
 export default function ProductCard({ product }) {
   const price = usePrice();
+  const site = useSite();
   const dispatch = useDispatch();
   const { items: cartItems } = useSelector((state) => state.cart);
   const { items: wishlist } = useSelector((state) => state.wishlist);
   const { user } = useSelector((state) => state.auth);
   const navigate = useNavigate();
   
-  const inCart = cartItems.find((item) => item._id === product._id);
+  const hasOptions = product.variants?.length > 0;
+  const inCart = !hasOptions && cartItems.find((item) => item.key === lineKey(product._id, null));
   const isWishlisted = wishlist.some((p) => p._id === product._id);
-  const rating = product.rating || (3.5 + Math.random() * 1.5);
-  const stars = Math.round(rating);
-  
+  const stars = Math.round(product.rating || 0);
+
   const isFlashSale = product.flashSale?.isActive && new Date() < new Date(product.flashSale.endTime);
-  const displayPrice = isFlashSale ? product.flashSale.discountPrice : product.price;
+  // Products with options show their lowest price ("from").
+  const variantPrices = hasOptions ? product.variants.map((v) => (typeof v.price === "number" ? v.price : product.price)) : [];
+  const fromPrice = hasOptions ? Math.min(...variantPrices) : product.price;
+  const pricesVary = hasOptions && new Set(variantPrices).size > 1;
+  const displayPrice = isFlashSale ? product.flashSale.discountPrice : fromPrice;
+  const soldOut = product.stock <= 0;
+
+  const add = async () => {
+    if (!user) {
+      toast.error("Please login to add items");
+      navigate("/login");
+      return;
+    }
+    const result = await dispatch(addToCart(product));
+    if (addToCart.fulfilled.match(result)) toast.success("Added to cart");
+    else toast.error(result.payload || "Could not add to cart");
+  };
 
   const handleWishlist = async (e) => {
     e.preventDefault();
@@ -98,23 +115,30 @@ export default function ProductCard({ product }) {
         <div className="flex items-center justify-between mt-auto pt-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className={`text-lg font-black ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>{price(displayPrice)}</span>
+              <span className={`text-lg font-black ${isFlashSale ? "text-orange-600" : "text-gray-900"}`}>{pricesVary && !isFlashSale ? "From " : ""}{price(displayPrice)}</span>
               {isFlashSale && <span className="text-xs text-gray-400 line-through">{price(product.price)}</span>}
             </div>
-            {product.unit && <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">per {product.unit}</p>}
+            {site.catalog.showUnit && product.unit && <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">per {product.unit}</p>}
           </div>
 
-          {inCart ? (
+          {hasOptions ? (
+            <Link
+              to={`/product/${product._id}`}
+              className="flex items-center gap-1.5 bg-primary-700 hover:bg-primary-600 text-white text-[10px] font-black uppercase tracking-widest px-4 py-2.5 rounded-xl transition-all shadow-sm"
+            >
+              {soldOut ? "Sold out" : "Choose"}
+            </Link>
+          ) : inCart ? (
             <div className="flex items-center gap-2 bg-primary-50 rounded-full px-2 py-1">
               <button
-                onClick={() => dispatch(updateQuantity({ productId: product._id, amount: -1 }))}
+                onClick={() => dispatch(updateQuantity({ key: inCart.key, amount: -1 }))}
                 className="w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-primary-100 transition-colors"
               >
                 <Minus className="h-2.5 w-2.5 text-primary-700" />
               </button>
               <span className="text-xs font-bold text-primary-700 min-w-[14px] text-center">{inCart.quantity}</span>
               <button
-                onClick={() => dispatch(updateQuantity({ productId: product._id, amount: 1 }))}
+                onClick={() => dispatch(updateQuantity({ key: inCart.key, amount: 1 }))}
                 className="w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center hover:bg-primary-100 transition-colors"
               >
                 <Plus className="h-2.5 w-2.5 text-primary-700" />
@@ -122,11 +146,12 @@ export default function ProductCard({ product }) {
             </div>
           ) : (
             <button
-              onClick={() => { dispatch(addToCart({...product, price: displayPrice})); toast.success("Added to basket"); }}
-              className={`flex items-center gap-1.5 ${isFlashSale ? "bg-orange-600 hover:bg-orange-700" : "bg-primary-700 hover:bg-primary-600"} text-white text-[10px] font-black uppercase tracking-widest px-4 py-2.5 rounded-xl transition-all shadow-sm active:scale-95`}
+              onClick={add}
+              disabled={soldOut}
+              className={`disabled:bg-gray-300 flex items-center gap-1.5 ${isFlashSale ? "bg-orange-600 hover:bg-orange-700" : "bg-primary-700 hover:bg-primary-600"} text-white text-[10px] font-black uppercase tracking-widest px-4 py-2.5 rounded-xl transition-all shadow-sm active:scale-95`}
             >
               <ShoppingCart className="h-3.5 w-3.5" />
-              Add
+              {soldOut ? "Sold out" : "Add"}
             </button>
           )}
         </div>

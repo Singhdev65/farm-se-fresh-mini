@@ -15,6 +15,7 @@ const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const Order = require("../models/Order");
 const Counter = require("../models/Counter");
+const Cart = require("../models/Cart");
 
 const original = storeConfig.getStore();
 const withTax = (tax) => {
@@ -108,6 +109,7 @@ beforeEach(() => {
   Product.updateOne = async () => ({});
   Coupon.findOne = async () => null;
   Order.exists = async () => null;
+  Cart.findOne = async () => null;
   let seq = 41;
   Counter.next = async () => ++seq;
   Order.create = async (doc) => {

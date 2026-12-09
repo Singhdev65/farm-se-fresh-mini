@@ -146,7 +146,7 @@ exports.sendWelcomeEmail = (to, name) => {
 // Item list and totals, shared by the confirmation email.
 const orderSummary = (store, order) => {
   const m = (n) => money(store, n, order.currency);
-  const rows = (order.items || []).map((i) => ({ label: `${i.name} × ${i.quantity}`, value: m(i.price * i.quantity) }));
+  const rows = (order.items || []).map((i) => ({ label: `${i.name}${i.variantLabel ? ` (${i.variantLabel})` : ""} × ${i.quantity}`, value: m(i.price * i.quantity) }));
   const totals = [];
   if (order.subtotal !== undefined) totals.push({ label: "Subtotal", value: m(order.subtotal) });
   if (order.shippingCost !== undefined) totals.push({ label: "Shipping", value: order.shippingCost ? m(order.shippingCost) : "Free" });

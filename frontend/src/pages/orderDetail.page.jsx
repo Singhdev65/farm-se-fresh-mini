@@ -167,7 +167,8 @@ export default function OrderDetailPage() {
                       <span className="absolute -top-2 -right-2 w-7 h-7 bg-primary-700 text-white rounded-full flex items-center justify-center text-xs font-bold border-2 border-white">{item.quantity}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-display font-bold text-gray-900 text-base truncate mb-1">{item.product?.name || item.name}</h4>
+                      <h4 className="font-display font-bold text-gray-900 text-base truncate mb-1">{item.name || item.product?.name}</h4>
+                      {item.variantLabel && <p className="text-xs text-gray-500 mb-1">{item.variantLabel}</p>}
                       <p className="text-xs text-primary-700 font-bold bg-primary-50 px-2 py-0.5 rounded-md inline-block">{price(item.price)} / unit</p>
                     </div>
                     <div className="text-right">

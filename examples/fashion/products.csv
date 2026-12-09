@@ -1,0 +1,30 @@
+sku,name,price,category,stock,brand,description,image,tags,attributes,optionNames,option1,option2,variantSku,variantPrice,variantStock
+SH-RUN-01,Cloudstep Runner,89,Shoes,,Thread & Sole,Lightweight running shoe with a cushioned sole.,https://placehold.co/600x600/png?text=Cloudstep+Runner,running|bestseller,Material=Recycled mesh|Sole=Rubber|Fit=True to size|Care=Wipe clean,Size|Colour,7,Black,SH-RUN-01-7-BL,,4
+SH-RUN-01,,,,,,,,,,,8,Black,SH-RUN-01-8-BL,,6
+SH-RUN-01,,,,,,,,,,,9,Black,SH-RUN-01-9-BL,,5
+SH-RUN-01,,,,,,,,,,,10,Black,SH-RUN-01-10-BL,,0
+SH-RUN-01,,,,,,,,,,,8,White,SH-RUN-01-8-WH,,3
+SH-RUN-01,,,,,,,,,,,9,White,SH-RUN-01-9-WH,,2
+SH-RUN-01,,,,,,,,,,,11,White,SH-RUN-01-11-WH,,1
+SH-BOOT-02,Harbour Chelsea Boot,149,Shoes,,Thread & Sole,Leather Chelsea boot with elastic sides.,https://placehold.co/600x600/png?text=Harbour+Chelsea+Boot,boots|leather,Material=Full-grain leather|Sole=Rubber|Made in=Portugal,Size,8,,SH-BOOT-02-8,,2
+SH-BOOT-02,,,,,,,,,,,9,,SH-BOOT-02-9,,3
+SH-BOOT-02,,,,,,,,,,,10,,SH-BOOT-02-10,,3
+SH-BOOT-02,,,,,,,,,,,11,,SH-BOOT-02-11,,1
+TP-TEE-01,Everyday Organic Tee,24,Tops,,Thread & Sole,Soft organic cotton T-shirt with a relaxed fit.,https://placehold.co/600x600/png?text=Everyday+Organic+Tee,t-shirt|basics,Material=100% organic cotton|Fit=Relaxed|Care=Machine wash cold,Size|Colour,S,Navy,TP-TEE-01-S-NA,,8
+TP-TEE-01,,,,,,,,,,,S,Oatmeal,TP-TEE-01-S-OA,,5
+TP-TEE-01,,,,,,,,,,,M,Navy,TP-TEE-01-M-NA,,8
+TP-TEE-01,,,,,,,,,,,M,Oatmeal,TP-TEE-01-M-OA,,5
+TP-TEE-01,,,,,,,,,,,L,Navy,TP-TEE-01-L-NA,,8
+TP-TEE-01,,,,,,,,,,,L,Oatmeal,TP-TEE-01-L-OA,,5
+TP-TEE-01,,,,,,,,,,,XL,Navy,TP-TEE-01-XL-NA,,8
+TP-TEE-01,,,,,,,,,,,XL,Oatmeal,TP-TEE-01-XL-OA,,5
+TP-TEE-01,,,,,,,,,,,XXL,Navy,TP-TEE-01-XXL-NA,27,8
+TP-TEE-01,,,,,,,,,,,XXL,Oatmeal,TP-TEE-01-XXL-OA,27,5
+BT-JEAN-01,Straight Leg Jeans,68,Bottoms,,Thread & Sole,Mid-rise straight jeans in stretch denim.,https://placehold.co/600x600/png?text=Straight+Leg+Jeans,denim,"Material=98% cotton, 2% elastane|Fit=Straight|Care=Wash inside out",Waist|Length,30,30,BT-JEAN-01-30-30,,3
+BT-JEAN-01,,,,,,,,,,,30,32,BT-JEAN-01-30-32,,4
+BT-JEAN-01,,,,,,,,,,,32,30,BT-JEAN-01-32-30,,3
+BT-JEAN-01,,,,,,,,,,,32,32,BT-JEAN-01-32-32,,4
+BT-JEAN-01,,,,,,,,,,,34,30,BT-JEAN-01-34-30,,3
+BT-JEAN-01,,,,,,,,,,,34,32,BT-JEAN-01-34-32,,4
+BT-JEAN-01,,,,,,,,,,,36,30,BT-JEAN-01-36-30,,3
+BT-JEAN-01,,,,,,,,,,,36,32,BT-JEAN-01-36-32,,4

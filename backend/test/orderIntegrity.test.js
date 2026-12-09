@@ -9,6 +9,7 @@ const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const Order = require("../models/Order");
 const Counter = require("../models/Counter");
+const Cart = require("../models/Cart");
 const stripeClient = require("../services/stripeClient");
 const { quoteOrder, normalizeItems, computeCouponDiscount } = require("../services/pricingService");
 
@@ -47,6 +48,7 @@ beforeEach(() => {
   Coupon.findOneAndUpdate = async () => ({});
   Coupon.updateOne = async () => ({});
   Order.exists = async () => null;
+  Cart.findOne = async () => null;
   let invoiceSeq = 0;
   Counter.next = async () => ++invoiceSeq;
   Order.create = async (doc) => {
@@ -214,4 +216,15 @@ test("payment intent amount comes from the server quote", async () => {
   assert.equal(args.amount, 24900);
   assert.equal(args.metadata.userId, String(USER._id));
   assert.equal(r.amount, 249);
+});
+
+test("ordered lines are removed from the saved cart, other lines stay", async () => {
+  const saved = [];
+  const cart = {
+    items: [{ product: P1, variant: undefined }, { product: P2, variant: undefined }],
+    save: async () => saved.push(cart.items.map((i) => String(i.product))),
+  };
+  Cart.findOne = async () => cart;
+  await orderService().placeOrder({ user: USER, body: { items: [{ product: String(P1), quantity: 1 }], paymentMethod: "cod", shippingAddress: ADDRESS } });
+  assert.deepEqual(saved, [[String(P2)]]);
 });
