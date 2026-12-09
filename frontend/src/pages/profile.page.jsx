@@ -10,11 +10,11 @@ import { useSelector, useDispatch } from "react-redux";
 import { 
   logout, logoutAll, updateProfile, fetchSessions, 
   changePassword, setup2FA, verify2FA, disable2FA, 
-  deactivateAccount, deleteAccount, fetchCurrentUser 
+  deactivateAccount, deleteAccount
 } from "../store/slices/authSlice";
 import { fetchMyOrders, returnOrder } from "../store/slices/orderSlice";
 import { 
-  fetchAddresses, addAddress, updateAddress, 
+  addAddress, updateAddress, 
   deleteAddress, setDefaultAddress 
 } from "../store/slices/addressSlice";
 import toast from "react-hot-toast";
@@ -40,7 +40,7 @@ export default function ProfilePage() {
   const { orders } = useSelector((state) => state.order);
   
   const [activeTab, setActiveTab] = useState("orders");
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   
   // States for various forms
   const [sessions, setSessions] = useState([]);
@@ -55,13 +55,9 @@ export default function ProfilePage() {
       dispatch(fetchSessions()).then(res => {
         if (fetchSessions.fulfilled.match(res)) setSessions(res.payload);
       });
-      check2FAStatus();
+      setTwoFA(prev => ({ ...prev, enabled: !!user?.twoFactorEnabled }));
     }
-  }, [activeTab, user, dispatch]);
-
-  const check2FAStatus = () => {
-    setTwoFA(prev => ({ ...prev, enabled: !!user?.twoFactorEnabled }));
-  };
+  }, [activeTab, user, dispatch, navigate]);
 
   const handleDownloadData = async () => {
     try {

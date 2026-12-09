@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 
 export default function WishlistPage() {
   const dispatch = useDispatch();
-  const { items: wishlist, loading } = useSelector((state) => state.wishlist);
+  const { items: wishlist } = useSelector((state) => state.wishlist);
 
   const handleAddToCart = (product) => {
     dispatch(addToCart(product));
