@@ -22,9 +22,7 @@ const SHIPPING_SPEEDS = [
 const TIME_SLOTS = ["08:00 AM - 12:00 PM", "12:00 PM - 04:00 PM", "04:00 PM - 08:00 PM"];
 
 // ─── Inner Payment Form ────────────────────────────────────────────────────
-function StripePaymentForm({ total, onContinue, onBack, loading }) {
-  const stripe = useStripe();
-  const elements = useElements();
+function StripePaymentForm({ onContinue, onBack, loading }) {
   const [payment, setPayment] = useState("cod");
 
   const handleNext = async () => {

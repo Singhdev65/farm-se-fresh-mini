@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Leaf, ArrowRight, AlertCircle, CheckCircle, User, Mail, Phone, Lock } from "lucide-react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { registerUser, verifyRegisterOTP, googleLogin } from "../store/slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
