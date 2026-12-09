@@ -87,14 +87,14 @@ const quoteOrder = async ({ items, shippingSpeed: speedId, giftOptions, couponCo
   if (!speed) throw new PricingError("Invalid shipping speed");
 
   const products = await Product.find({ _id: { $in: lines.map((l) => l.product) } })
-    .select("name price stock flashSale isApproved")
+    .select("name price stock flashSale isApproved archived")
     .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const now = new Date();
   const pricedItems = lines.map(({ product, quantity }) => {
     const p = byId.get(product);
-    if (!p || p.isApproved === false) throw new PricingError("A product in your cart is no longer available");
+    if (!p || p.isApproved === false || p.archived === true) throw new PricingError("A product in your cart is no longer available");
     if (p.stock < quantity) throw new PricingError(`Insufficient stock for ${p.name}`, 409);
     return { product: p._id, name: p.name, price: round2(unitPrice(p, now)), quantity };
   });

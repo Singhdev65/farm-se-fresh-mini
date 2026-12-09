@@ -29,6 +29,8 @@ exports.getFlashSales = async (req, res) => {
     const now = new Date();
     const flashSales = await Product.find({
       "flashSale.isActive": true,
+      isApproved: { $ne: false },
+      archived: { $ne: true },
       "flashSale.startTime": { $lte: now },
       "flashSale.endTime": { $gte: now }
     });

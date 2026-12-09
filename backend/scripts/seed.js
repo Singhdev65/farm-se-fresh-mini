@@ -4,12 +4,14 @@ const Product = require("../models/Product");
 const User = require("../models/User");
 const Order = require("../models/Order");
 const Coupon = require("../models/Coupon");
+const Category = require("../models/Category");
+const { categoryKey, slugify } = require("../services/catalogService");
 
 dotenv.config();
 
 const MONGODB_URI = process.env.MONGO_URI || process.env.MONGODB_URI || "mongodb://localhost:27017/farm-fresh";
 
-// Seeding deletes every product and coupon. Never do that to production by accident.
+// Seeding deletes every product, category and coupon. Never do that to production by accident.
 if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
   console.error("Refusing to seed: NODE_ENV is production and seeding deletes all products and coupons. Pass --force if you really mean it.");
   process.exit(1);
@@ -212,6 +214,16 @@ const seedDB = async () => {
       };
     }
 
+    const categoryNames = [...new Set(products.map((p) => p.category))];
+    await Category.deleteMany({});
+    await Category.insertMany(
+      categoryNames.map((name, i) => ({ name, key: categoryKey(name), slug: slugify(name), sortOrder: i }))
+    );
+    console.log(`Inserted ${categoryNames.length} categories.`);
+
+    products.forEach((p, i) => {
+      p.sku = p.sku || `SKU-${String(i + 1).padStart(4, "0")}`;
+    });
     await Product.insertMany(products);
     console.log(`Inserted ${products.length} products.`);
 

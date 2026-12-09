@@ -1,4 +1,5 @@
 const { getStore } = require("../config/store");
+const { saveImage } = require("../services/storageService");
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -369,7 +370,8 @@ exports.updateProfile = async (req, res) => {
       }
     }
 
-    if (req.file) updates.profilePicture = `/uploads/${req.file.filename}`;
+    // Local files stay as /uploads/... paths (the app adds the API address); S3 gives a full URL.
+    if (req.file) updates.profilePicture = await saveImage(req.file.buffer, { folder: "avatars" });
 
     const user = await User.findByIdAndUpdate(decoded.id, { $set: updates }, { returnDocument: "after", runValidators: true })
       .select(SAFE_USER_FIELDS);
@@ -379,6 +381,7 @@ exports.updateProfile = async (req, res) => {
     if (err.name === "ValidationError" || err.name === "CastError") {
       return res.status(400).json({ message: "Invalid profile data" });
     }
+    if (err.status === 400) return res.status(400).json({ message: err.message });
     fail(res, err);
   }
 };

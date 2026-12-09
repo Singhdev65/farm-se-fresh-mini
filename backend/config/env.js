@@ -30,6 +30,8 @@ const validateEnv = (env = process.env) => {
     const origins = (env.FRONTEND_URL || "").split(",").map((s) => s.trim()).filter(Boolean);
     if (origins.some((o) => !o.startsWith("https://"))) warnings.push("FRONTEND_URL should use https:// in production");
   }
+  if (env.S3_BUCKET && !env.S3_PUBLIC_URL) errors.push("S3_PUBLIC_URL is required when S3_BUCKET is set");
+  if (isProd && !env.S3_BUCKET) warnings.push("S3_BUCKET is not set: uploaded images are stored on this server's disk");
   if (!env.GOOGLE_CLIENT_ID) warnings.push("GOOGLE_CLIENT_ID is not set: Google sign-in is disabled");
 
   return { errors, warnings };

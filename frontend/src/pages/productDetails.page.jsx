@@ -50,9 +50,11 @@ export default function ProductDetail() {
   
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "", media: [] });
   const [mediaInput, setMediaInput] = useState("");
+  const [activeImage, setActiveImage] = useState(null);
 
   useEffect(() => {
     dispatch(fetchProductById(id));
+    setActiveImage(null);
     window.scrollTo(0, 0);
     return () => {
       dispatch(clearProduct());
@@ -145,8 +147,18 @@ export default function ProductDetail() {
           {/* Image Section */}
           <div className="relative group">
             <div className="aspect-square rounded-2xl overflow-hidden bg-gray-50 border border-gray-100">
-              <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+              <img src={activeImage || product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
             </div>
+            {product.images?.length > 0 && (
+              <div className="flex gap-3 mt-4 overflow-x-auto">
+                {[product.image, ...product.images].filter(Boolean).map((src) => (
+                  <button key={src} onClick={() => setActiveImage(src)}
+                    className={`w-20 h-20 shrink-0 rounded-xl overflow-hidden border-2 ${(activeImage || product.image) === src ? "border-primary-600" : "border-transparent"}`}>
+                    <img src={src} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
             <button onClick={handleWishlist} 
               className={`absolute top-4 right-4 p-3 rounded-full shadow-lg backdrop-blur-md transition-all ${isWishlisted ? "bg-red-50 text-red-500" : "bg-white/80 text-gray-400 hover:text-red-500"}`}>
               <Heart className={`h-6 w-6 ${isWishlisted ? "fill-red-500" : ""}`} />
@@ -329,7 +341,7 @@ export default function ProductDetail() {
                     <div className="flex items-center justify-between mb-6">
                       <div className="flex items-center gap-4">
                         <div className="w-12 h-12 rounded-full bg-primary-50 flex items-center justify-center text-primary-700 font-bold overflow-hidden ring-2 ring-primary-50">
-                          {rev.user?.profilePicture ? <img src={`${API_BASE}${rev.user.profilePicture}`} className="w-full h-full object-cover" /> : rev.user?.name?.[0]?.toUpperCase() || "U"}
+                          {rev.user?.profilePicture ? <img src={rev.user.profilePicture.startsWith("http") ? rev.user.profilePicture : `${API_BASE}${rev.user.profilePicture}`} className="w-full h-full object-cover" /> : rev.user?.name?.[0]?.toUpperCase() || "U"}
                         </div>
                         <div>
                           <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">

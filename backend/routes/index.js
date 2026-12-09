@@ -2,8 +2,6 @@ const express = require("express");
 const router = express.Router();
 const rateLimit = require("express-rate-limit");
 const multer = require("multer");
-const path = require("path");
-const crypto = require("crypto");
 
 // Controllers
 const productController = require("../controllers/productController");
@@ -17,6 +15,7 @@ const reviewController = require("../controllers/reviewController");
 const wishlistController = require("../controllers/wishlistController");
 const adminController = require("../controllers/adminController");
 const storeController = require("../controllers/storeController");
+const catalogController = require("../controllers/catalogController");
 
 // Middleware
 const { protect, requireSelf } = require("../middleware/authMiddleware");
@@ -39,15 +38,12 @@ const promoLimiter = limiter(15, 30, "Too many coupon attempts. Wait 15 minutes.
 const quoteLimiter = limiter(15, 300, "Too many requests. Please slow down.");
 const refreshLimiter = limiter(15, 100, "Too many requests. Please slow down.");
 
-// File upload (profile pictures). The stored extension comes from the checked
-// MIME type, never from the client's file name, so nothing but images can be served from /uploads.
-const IMAGE_TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" };
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, "..", "uploads")),
-  filename: (req, file, cb) => cb(null, `${crypto.randomUUID()}${IMAGE_TYPES[file.mimetype]}`),
-});
+// Image uploads are held in memory, checked by their content, then saved by
+// storageService (local uploads/ folder or S3). The stored extension comes from
+// the detected type, never from the client's file name.
+const { IMAGE_TYPES } = require("../services/storageService");
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 20 },
   fileFilter: (req, file, cb) => {
     if (IMAGE_TYPES[file.mimetype]) return cb(null, true);
@@ -84,6 +80,7 @@ router.post("/auth/2fa/disable", codeLimiter, protect, twoFactorController.disab
 router.post("/auth/2fa/validate", codeLimiter, twoFactorController.validateLogin2FA);
 
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
+router.get("/categories", catalogController.listCategories);
 router.get("/products", productController.getAllProducts);
 router.get("/products/:id", productController.getProductById);
 
@@ -149,8 +146,28 @@ router.get("/admin/users", adminController.getAllUsers);
 router.put("/admin/users/:id", adminController.updateUserStatus);
 router.put("/admin/users/:id/kyc", adminController.verifyKYC);
 
-router.get("/admin/products", adminController.getAllProductsAdmin);
+// Catalog
+router.get("/admin/categories", catalogController.adminListCategories);
+router.post("/admin/categories", catalogController.createCategory);
+router.put("/admin/categories/:id", catalogController.updateCategory);
+router.delete("/admin/categories/:id", catalogController.deleteCategory);
+
+router.get("/admin/products", catalogController.adminListProducts);
+router.post("/admin/products", catalogController.createProduct);
+router.get("/admin/products/export", catalogController.exportProducts);
+router.get("/admin/products/import-template", catalogController.csvTemplate);
+router.post(
+  "/admin/products/import",
+  writeLimiter,
+  express.text({ type: ["text/csv", "text/plain", "application/csv"], limit: "5mb" }),
+  catalogController.importProducts
+);
+router.get("/admin/products/:id", catalogController.adminGetProduct);
+router.put("/admin/products/:id", catalogController.updateProduct);
+router.delete("/admin/products/:id", catalogController.deleteProduct);
 router.put("/admin/products/:id/moderate", adminController.moderateProduct);
+
+router.post("/admin/uploads", writeLimiter, upload.single("image"), catalogController.uploadImage);
 
 router.get("/admin/orders", adminController.getAllOrdersAdmin);
 router.put("/admin/orders/:id", adminController.updateOrderStatusAdmin);
