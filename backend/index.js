@@ -1,11 +1,12 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const dotenv = require("dotenv");
-const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 
 dotenv.config();
+
+const { applySecurity, notFound, errorHandler } = require("./middleware/security");
 
 const app = express();
 
@@ -28,26 +29,22 @@ app.post(
   paymentController.handleWebhook
 );
 
-// CORS & JSON
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  "http://localhost:5173",
-  "http://localhost:5174",
-  "http://localhost:5175"
-].filter(Boolean);
-
-app.use(cors({
-  origin: allowedOrigins,
-  credentials: true,
-}));
-app.use(express.json());
+// Headers, CORS, rate limit, JSON body, injection guard
+applySecurity(app);
 
 // Static uploads
-app.use("/uploads", express.static(uploadsDir));
+app.use("/uploads", express.static(uploadsDir, {
+  dotfiles: "deny",
+  index: false,
+  setHeaders: (res) => res.set("Content-Security-Policy", "default-src 'none'; img-src 'self'"),
+}));
 
 // Routes
 const routes = require("./routes");
 app.use("/", routes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 // Connect MongoDB
 mongoose

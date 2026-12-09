@@ -3,6 +3,7 @@ const router = express.Router();
 const rateLimit = require("express-rate-limit");
 const multer = require("multer");
 const path = require("path");
+const crypto = require("crypto");
 
 // Controllers
 const productController = require("../controllers/productController");
@@ -21,42 +22,61 @@ const { protect } = require("../middleware/authMiddleware");
 const { restrictTo } = require("../middleware/adminMiddleware");
 
 // Rate limiters
-const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, message: { message: "Too many OTP requests. Wait 10 minutes." } });
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { message: "Too many login attempts. Wait 15 minutes." } });
+const limiter = (windowMinutes, limit, message) =>
+  rateLimit({ windowMs: windowMinutes * 60 * 1000, limit, standardHeaders: "draft-8", legacyHeaders: false, message: { message } });
 
-// File upload (profile pictures)
+// Sends an email/OTP: keep low.
+const otpLimiter = limiter(10, 5, "Too many OTP requests. Wait 10 minutes.");
+const loginLimiter = limiter(15, 20, "Too many login attempts. Wait 15 minutes.");
+// Guesses a secret code or token (OTP, 2FA, reset token): keep low so 6-digit codes cannot be brute forced.
+const codeLimiter = limiter(15, 10, "Too many attempts. Wait 15 minutes.");
+const signupLimiter = limiter(60, 10, "Too many sign-ups from this network. Try again later.");
+// Expensive or abusable writes (orders, payments, reviews, uploads).
+const writeLimiter = limiter(15, 60, "Too many requests. Please slow down.");
+const promoLimiter = limiter(15, 30, "Too many coupon attempts. Wait 15 minutes.");
+const refreshLimiter = limiter(15, 100, "Too many requests. Please slow down.");
+
+// File upload (profile pictures). The stored extension comes from the checked
+// MIME type, never from the client's file name, so nothing but images can be served from /uploads.
+const IMAGE_TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" };
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, "uploads/"),
-  filename: (req, file, cb) => cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname)}`),
+  destination: (req, file, cb) => cb(null, path.join(__dirname, "..", "uploads")),
+  filename: (req, file, cb) => cb(null, `${crypto.randomUUID()}${IMAGE_TYPES[file.mimetype]}`),
 });
-const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) cb(null, true);
-  else cb(new Error("Only images allowed"), false);
-}});
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 20 },
+  fileFilter: (req, file, cb) => {
+    if (IMAGE_TYPES[file.mimetype]) return cb(null, true);
+    const err = new Error("Only JPG, PNG, WebP or GIF images are allowed");
+    err.isUploadRejection = true;
+    cb(err, false);
+  },
+});
 
 // ─── AUTH ─────────────────────────────────────────────────────────────────────
-router.post("/auth/register", authController.register);
-router.post("/auth/verify-otp", authController.verifyRegisterOTP);
+router.post("/auth/register", signupLimiter, authController.register);
+router.post("/auth/verify-otp", codeLimiter, authController.verifyRegisterOTP);
 router.post("/auth/login", loginLimiter, authController.login);
 router.post("/auth/login-otp/send", otpLimiter, authController.sendLoginOTP);
-router.post("/auth/login-otp/verify", authController.loginWithOTP);
-router.post("/auth/google", authController.googleLogin);
+router.post("/auth/login-otp/verify", codeLimiter, authController.loginWithOTP);
+router.post("/auth/google", loginLimiter, authController.googleLogin);
 router.post("/auth/forgot-password", otpLimiter, authController.forgotPassword);
-router.post("/auth/reset-password", authController.resetPassword);
-router.post("/auth/refresh-token", authController.refreshToken);
+router.post("/auth/reset-password", codeLimiter, authController.resetPassword);
+router.post("/auth/refresh-token", refreshLimiter, authController.refreshToken);
 router.get("/auth/me", authController.getMe);
 router.get("/auth/sessions", authController.getSessions);
 router.post("/auth/logout-all", authController.logoutAll);
-router.put("/auth/profile", upload.single("profilePicture"), authController.updateProfile);
-router.put("/auth/change-password", authController.changePassword);
+router.put("/auth/profile", writeLimiter, upload.single("profilePicture"), authController.updateProfile);
+router.put("/auth/change-password", codeLimiter, authController.changePassword);
 router.delete("/auth/deactivate", authController.deactivateAccount);
 router.delete("/auth/delete-account", authController.deleteAccount);
 
 // ─── 2FA ──────────────────────────────────────────────────────────────────────
 router.post("/auth/2fa/setup", twoFactorController.setup2FA);
-router.post("/auth/2fa/verify", twoFactorController.verify2FA);
-router.post("/auth/2fa/disable", twoFactorController.disable2FA);
-router.post("/auth/2fa/validate", twoFactorController.validateLogin2FA);
+router.post("/auth/2fa/verify", codeLimiter, twoFactorController.verify2FA);
+router.post("/auth/2fa/disable", codeLimiter, twoFactorController.disable2FA);
+router.post("/auth/2fa/validate", codeLimiter, twoFactorController.validateLogin2FA);
 
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
 router.get("/products", productController.getAllProducts);
@@ -64,7 +84,7 @@ router.get("/products/:id", productController.getProductById);
 
 // ─── REVIEWS ──────────────────────────────────────────────────────────────────
 router.get("/products/:productId/reviews", reviewController.getReviews);
-router.post("/products/:productId/reviews", reviewController.addReview);
+router.post("/products/:productId/reviews", writeLimiter, reviewController.addReview);
 router.delete("/products/:productId/reviews", reviewController.deleteReview);
 
 // ─── CART ─────────────────────────────────────────────────────────────────────
@@ -74,7 +94,7 @@ router.put("/cart/:userId", cartController.updateCartItem);
 router.delete("/cart/:userId/:itemId", cartController.removeCartItem);
 
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
-router.post("/orders", protect, orderController.placeOrder);
+router.post("/orders", writeLimiter, protect, orderController.placeOrder);
 router.get("/orders/my", protect, orderController.getMyOrders);
 router.get("/orders/:id", protect, orderController.getOrderById);
 router.put("/orders/:id/cancel", protect, orderController.cancelOrder);
@@ -85,8 +105,8 @@ router.get("/orders/:id/invoice", protect, orderController.getInvoice);
 router.get("/account/download-data", authController.downloadData);
 
 // ─── PAYMENTS (STRIPE) ────────────────────────────────────────────────────────
-router.post("/payment/create-intent", protect, paymentController.createPaymentIntent);
-router.post("/payment/order", protect, paymentController.placeOrderAfterPayment);
+router.post("/payment/create-intent", writeLimiter, protect, paymentController.createPaymentIntent);
+router.post("/payment/order", writeLimiter, protect, paymentController.placeOrderAfterPayment);
 // Webhook needs raw body — handled in index.js
 
 // ─── ADDRESSES ────────────────────────────────────────────────────────────────
@@ -103,7 +123,7 @@ router.delete("/wishlist/:productId", wishlistController.removeFromWishlist);
 
 // ─── PROMOTIONS ──────────────────────────────────────────────────────────────
 const promoController = require("../controllers/promoController");
-router.post("/promo/validate", promoController.validateCoupon);
+router.post("/promo/validate", promoLimiter, promoController.validateCoupon);
 router.get("/promo/flash-sales", promoController.getFlashSales);
 
 // ─── ADMIN ────────────────────────────────────────────────────────────────────
