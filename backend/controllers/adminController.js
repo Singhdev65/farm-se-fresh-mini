@@ -36,7 +36,7 @@ exports.verifyKYC = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body; // verified, rejected
     
-    const user = await User.findByIdAndUpdate(id, { kycStatus: status }, { new: true });
+    const user = await User.findByIdAndUpdate(id, { kycStatus: status }, { returnDocument: "after" });
     res.json({ message: `KYC status updated to ${status}`, user });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -62,7 +62,7 @@ exports.moderateProduct = async (req, res) => {
     const product = await Product.findByIdAndUpdate(
       id, 
       { isApproved, moderationStatus }, 
-      { new: true }
+      { returnDocument: "after" }
     );
     res.json({ message: "Product moderation updated", product });
   } catch (err) {

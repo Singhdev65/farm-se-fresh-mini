@@ -345,7 +345,7 @@ exports.updateProfile = async (req, res) => {
 
     if (req.file) updates.profilePicture = `/uploads/${req.file.filename}`;
 
-    const user = await User.findByIdAndUpdate(decoded.id, updates, { new: true }).select("-password -otpCode -twoFactorSecret -refreshTokens");
+    const user = await User.findByIdAndUpdate(decoded.id, updates, { returnDocument: "after" }).select("-password -otpCode -twoFactorSecret -refreshTokens");
     res.json(user);
   } catch (err) {
     res.status(500).json({ message: err.message });

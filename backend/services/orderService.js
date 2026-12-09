@@ -52,7 +52,7 @@ const reserveStock = async (items) => {
       const updated = await Product.findOneAndUpdate(
         { _id: item.product, stock: { $gte: item.quantity } },
         { $inc: { stock: -item.quantity } },
-        { new: true }
+        { returnDocument: "after" }
       );
       if (!updated) throw new PricingError(`Insufficient stock for ${item.name}`, 409);
       reserved.push(item);
