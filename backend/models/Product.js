@@ -15,13 +15,23 @@ const reviewSchema = new mongoose.Schema(
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    price: { type: Number, required: true },
-    unit: { type: String, required: true },
+    // Vendor's own product code. Unique when set; CSV import matches on it.
+    sku: { type: String, trim: true },
+    price: { type: Number, required: true, min: 0 },
+    // Sold-by unit shown next to the price ("1 kg", "250g", "each"). Optional.
+    unit: { type: String, default: "" },
     category: { type: String, required: true },
-    image: { type: String, required: true },
+    image: { type: String, default: "" },
+    // Extra gallery images after the main one.
+    images: { type: [String], default: [] },
+    brand: { type: String, default: "" },
+    tags: { type: [String], default: [] },
     description: { type: String, default: "" },
-    stock: { type: Number, default: 100 },
-    discount: { type: Number, default: 0 }, // percentage
+    stock: { type: Number, default: 100, min: 0 },
+    discount: { type: Number, default: 0, min: 0, max: 100 }, // percentage
+    // Archived products are hidden from the shop and cannot be ordered, but
+    // stay in the database so old orders still link to them.
+    archived: { type: Boolean, default: false },
     reviews: [reviewSchema],
     rating: { type: Number, default: 0 },
     numReviews: { type: Number, default: 0 },
@@ -45,6 +55,7 @@ const productSchema = new mongoose.Schema(
 );
 
 productSchema.index({ category: 1, createdAt: -1 });
+productSchema.index({ sku: 1 }, { unique: true, partialFilterExpression: { sku: { $type: "string" } } });
 productSchema.index({ "flashSale.isActive": 1, "flashSale.endTime": 1 });
 
 module.exports = mongoose.model("Product", productSchema);

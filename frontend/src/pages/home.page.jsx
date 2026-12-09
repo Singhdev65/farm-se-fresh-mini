@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import ProductCard from "../components/product";
 import { ArrowRight, Leaf, ShieldCheck, Truck, Star, ChevronRight } from "lucide-react";
 import { useSite, usePrice } from "../site/context";
+import useCategories from "../site/useCategories";
 
 // Card colours for category tiles, used in turn.
 const TILE_COLORS = [
@@ -19,6 +20,7 @@ const Home = () => {
   const site = useSite();
   const price = usePrice();
   const { copy } = site;
+  const catalogCategories = useCategories();
 
   useEffect(() => {
     fetch(import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/products` : "http://localhost:5000/products")
@@ -30,8 +32,12 @@ const Home = () => {
 
   const featuredProducts = products.slice(0, 8);
   const categories = [...new Set(products.map((p) => p.category))];
-  // Configured categories first; otherwise whatever the catalog has.
-  const tiles = (site.featuredCategories.length ? site.featuredCategories : categories.map((name) => ({ name })))
+  // Configured categories first, then the managed category list, then whatever products have.
+  const tiles = (site.featuredCategories.length
+    ? site.featuredCategories
+    : catalogCategories.length
+      ? catalogCategories
+      : categories.map((name) => ({ name })))
     .slice(0, 4)
     .map((c, i) => ({ ...c, ...TILE_COLORS[i % TILE_COLORS.length] }));
 

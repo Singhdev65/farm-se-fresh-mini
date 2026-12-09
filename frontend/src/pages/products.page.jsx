@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import ProductCard from "../components/product";
 import { SlidersHorizontal, Search, ChevronDown, X, Grid3X3, Grid2X2 } from "lucide-react";
 import { usePrice } from "../site/context";
+import useCategories from "../site/useCategories";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const SORT_OPTIONS = [
@@ -54,7 +55,13 @@ export default function ProductsPage() {
     setPriceRange([0, null]);
   };
 
-  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
+  const managed = useCategories();
+  // Categories that have products: managed ones in their set order first, then any others.
+  const inUse = new Map(products.filter((p) => p.category).map((p) => [p.category.toLowerCase(), p.category]));
+  const categories = [
+    ...managed.filter((c) => inUse.has(c.name.toLowerCase())).map((c) => c.name),
+    ...[...inUse.entries()].filter(([k]) => !managed.some((c) => c.name.toLowerCase() === k)).map(([, v]) => v).sort(),
+  ];
   const maxPrice = Math.max(0, ...products.map((p) => Math.ceil(p.price || 0)));
   const priceCap = priceRange[1] ?? maxPrice;
 
@@ -109,7 +116,7 @@ export default function ProductsPage() {
                       className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex items-center justify-between ${activeCategory.toLowerCase() === cat.toLowerCase() ? "bg-primary-50 text-primary-700 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
                     >
                       {cat}
-                      <span className="text-xs text-gray-400">{products.filter((p) => p.category === cat).length}</span>
+                      <span className="text-xs text-gray-400">{products.filter((p) => p.category?.toLowerCase() === cat.toLowerCase()).length}</span>
                     </button>
                   ))}
                 </div>

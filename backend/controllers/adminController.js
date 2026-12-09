@@ -68,15 +68,6 @@ exports.verifyKYC = async (req, res) => {
 
 // ─── PRODUCT MODERATION ──────────────────────────────────────────────────────
 
-exports.getAllProductsAdmin = async (req, res) => {
-  try {
-    const products = await Product.find().select("-reviews").sort("-createdAt").limit(pageLimit(req));
-    res.json(products);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
-
 exports.moderateProduct = async (req, res) => {
   try {
     const { id } = req.params;

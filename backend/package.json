@@ -8,14 +8,18 @@
     "dev": "nodemon index.js",
     "build": "echo 'No build step required for backend'",
     "test": "node --test test/*.test.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "set-admin": "node scripts/set-admin.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.3.0",

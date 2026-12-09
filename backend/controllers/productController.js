@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Product = require("../models/Product");
 
 const MAX_LIMIT = 500;
-const VISIBLE = { isApproved: { $ne: false }, moderationStatus: { $ne: "rejected" } };
+const VISIBLE = { isApproved: { $ne: false }, moderationStatus: { $ne: "rejected" }, archived: { $ne: true } };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

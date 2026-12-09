@@ -23,7 +23,7 @@ Prerequisites: Node.js 20.19 or newer (see `.nvmrc`), and MongoDB on `localhost:
 cd backend
 cp .env.example .env        # then fill in the values (see below)
 npm install
-npm run seed                # optional: sample products and coupons (deletes existing ones)
+npm run seed                # optional: sample categories, products and coupons (deletes existing ones)
 npm run dev                 # http://localhost:5000
 
 # Frontend
@@ -63,6 +63,8 @@ The server checks these at startup. It refuses to start if anything required is 
 | `PORT` | | Default `5000` |
 | `TRUST_PROXY` | | Number of proxies in front of the API. Default `1` in production. Needed for correct client IPs and rate limits. |
 | `LOG_LEVEL` | | `debug`, `info`, `warn` or `error` |
+| `S3_BUCKET`, `S3_PUBLIC_URL`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | recommended in production | Store uploaded images in any S3-compatible bucket (AWS S3, Cloudflare R2, DigitalOcean Spaces, MinIO). Without it they go to `backend/uploads` on the server's disk |
+| `PUBLIC_API_URL` | | Public URL of the API, used in links to images stored on disk. Defaults to the address the request came in on |
 | `STORE_CONFIG_PATH` | | Path to the store config JSON (see below). Defaults to `backend/store.config.json` if it exists |
 
 ### Frontend (`frontend/.env`, baked in at build time)
@@ -96,13 +98,40 @@ The storefront reads these settings from `GET /store` when it loads, so changing
 
 With Docker, mount the file into the API container, for example add `- ./backend/store.config.json:/app/store.config.json:ro` under the `api` service's `volumes`.
 
-Still to come for a full vendor template: product and category management, an admin panel, GST invoices, and a transactional email provider.
+### Making the owner an admin
+
+The vendor signs up on their store like any customer, then you run:
+
+```bash
+cd backend
+npm run set-admin -- owner@example.com          # add --remove to take it away
+```
+
+### Managing the catalog
+
+Admins manage products and categories through the API (an admin panel is coming next):
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /categories` | Public list of active categories in display order, with product counts |
+| `GET/POST /admin/categories`, `PUT/DELETE /admin/categories/:id` | Create, rename, reorder (`sortOrder`), hide (`isActive: false`) or delete categories. Renaming updates the products in it. A category with products cannot be deleted |
+| `GET /admin/products?search=&category=&status=active\|archived\|all&page=&limit=` | List products; total in `X-Total-Count` |
+| `POST /admin/products`, `GET/PUT /admin/products/:id` | Create or edit a product. The category must already exist |
+| `DELETE /admin/products/:id` | Archive (hide) a product. Add `?permanent=true` to delete one that was never ordered |
+| `POST /admin/uploads` | Upload an image (multipart field `image`, up to 5 MB); returns its `url` |
+| `GET /admin/products/import-template` | Example CSV |
+| `POST /admin/products/import?dryRun=true` | Import a CSV (send it as the body with `Content-Type: text/csv`). See below |
+| `GET /admin/products/export` | Download every product as CSV, in the same format |
+
+**CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
+
+Still to come for a full vendor template: the admin panel, GST invoices, and a transactional email provider.
 
 ## Deploying
 
 1. **Database:** use a managed MongoDB (e.g. Atlas) with backups turned on, and restrict network access to the API.
 2. **API:** build `backend/Dockerfile`, or run `npm ci --omit=dev && node index.js` on Node 20.19+. Health checks: `GET /healthz` (process is up) and `GET /readyz` (database reachable). The server shuts down cleanly on SIGTERM.
-3. **Uploads:** profile pictures are written to `backend/uploads`. Mount a persistent volume there, or many hosts will delete them on redeploy.
+3. **Uploads:** set the `S3_*` variables so product and profile images go to a bucket. Without them, images are written to `backend/uploads`: mount a persistent volume there, or many hosts will delete them on redeploy, and run only one API instance.
 4. **Web:** build `frontend/Dockerfile` (nginx) or deploy `frontend/` to Vercel or Netlify. SPA rewrites are already configured (`vercel.json`, `public/_redirects`, `nginx.conf`).
 5. **Stripe webhook:** in the Stripe dashboard, add an endpoint `https://<api>/payment/webhook` for `payment_intent.succeeded`, `payment_intent.payment_failed` and `charge.refunded`, and put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 6. **HTTPS:** serve both the site and the API over HTTPS only.
