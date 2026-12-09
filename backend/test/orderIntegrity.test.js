@@ -1,3 +1,4 @@
+require("./env");
 // Payments and order integrity: pricing is server-side, card payments are verified
 // with Stripe, stock is reserved atomically. Models and Stripe are stubbed; no DB needed.
 const { test, beforeEach } = require("node:test");

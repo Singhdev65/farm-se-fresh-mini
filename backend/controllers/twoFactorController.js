@@ -7,15 +7,7 @@ const auth = require("../services/authSecurity");
 const TOTP_STEP = 30;
 const TOTP_WINDOW = 1; // accept the previous, current and next 30-second code
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) return null;
-    const decoded = jwt.verify(header.split(" ")[1], process.env.JWT_SECRET);
-    if (decoded.require2FA) return null; // a 2FA temp token is not a login
-    return decoded;
-  } catch { return null; }
-};
+const { getUserFromToken } = require("../config/jwt");
 
 const fail = (res, err) => {
   console.error(err);

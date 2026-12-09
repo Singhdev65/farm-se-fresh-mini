@@ -1,13 +1,13 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import api from "../../api/axios";
 
-const userId = "12345"; // Temporarily keeping the static userId as in context
+// The backend scopes /cart to the logged-in user from the auth token.
 
 export const fetchCart = createAsyncThunk(
   "cart/fetchCart",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.get(`/cart/${userId}`);
+      const response = await api.get("/cart");
       return response.data.items.map((item) => ({
         ...item.product,
         quantity: item.quantity,
@@ -22,7 +22,7 @@ export const addToCart = createAsyncThunk(
   "cart/addToCart",
   async (product, { rejectWithValue }) => {
     try {
-      const response = await api.post(`/cart/${userId}`, {
+      const response = await api.post("/cart", {
         productId: product._id,
         quantity: 1,
       });
@@ -46,14 +46,14 @@ export const updateQuantity = createAsyncThunk(
 
       const newQty = item.quantity + amount;
       if (newQty <= 0) {
-        const res = await api.delete(`/cart/${userId}/${productId}`);
+        const res = await api.delete(`/cart/${productId}`);
         return res.data.items.map((item) => ({
           ...item.product,
           quantity: item.quantity,
         }));
       }
 
-      const res = await api.put(`/cart/${userId}`, {
+      const res = await api.put("/cart", {
         productId,
         quantity: newQty,
       });
@@ -71,7 +71,7 @@ export const removeItem = createAsyncThunk(
   "cart/removeItem",
   async (productId, { rejectWithValue }) => {
     try {
-      const response = await api.delete(`/cart/${userId}/${productId}`);
+      const response = await api.delete(`/cart/${productId}`);
       return response.data.items.map((item) => ({
         ...item.product,
         quantity: item.quantity,

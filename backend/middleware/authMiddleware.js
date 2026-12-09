@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
-const JWT_SECRET = process.env.JWT_SECRET || "farmfresh_jwt_secret_2024";
+const { JWT_SECRET } = require("../config/jwt");
 
 exports.protect = async (req, res, next) => {
   try {
@@ -15,9 +15,9 @@ exports.protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
-    // A 2FA temp token only lets the user submit their code, nothing else.
+    // Temporary 2FA login tokens are not access tokens.
     if (decoded.require2FA) {
-      return res.status(401).json({ message: "Two-factor verification required." });
+      return res.status(401).json({ message: "Two-factor authentication is not complete." });
     }
     const currentUser = await User.findById(decoded.id);
 
@@ -34,4 +34,15 @@ exports.protect = async (req, res, next) => {
   } catch (err) {
     res.status(401).json({ message: "Invalid token. Please log in again." });
   }
+};
+
+// Use after protect on routes that carry a user id in the URL. Only the owner
+// of the resource (or an admin) may act on it.
+exports.requireSelf = (param = "userId") => (req, res, next) => {
+  const isOwner = req.user && req.user._id.toString() === req.params[param];
+  const isAdmin = req.user && req.user.role === "admin";
+  if (!isOwner && !isAdmin) {
+    return res.status(403).json({ message: "You can only access your own resources." });
+  }
+  next();
 };

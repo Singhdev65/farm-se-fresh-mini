@@ -1,3 +1,4 @@
+require("./env");
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");

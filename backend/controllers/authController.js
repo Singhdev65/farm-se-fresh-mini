@@ -11,16 +11,7 @@ const googleClient = new OAuth2Client();
 // Compared against when the email is unknown, so login timing doesn't reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 12);
 
-const getUserFromToken = (req) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith("Bearer ")) return null;
-    const decoded = jwt.verify(header.split(" ")[1], process.env.JWT_SECRET);
-    // A 2FA temp token is not a login.
-    if (decoded.require2FA) return null;
-    return decoded;
-  } catch { return null; }
-};
+const { getUserFromToken } = require("../config/jwt");
 
 const fail = (res, err) => {
   console.error(err);

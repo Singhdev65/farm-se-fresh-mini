@@ -1,12 +1,8 @@
-const { test, before } = require("node:test");
+require("./env");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const speakeasy = require("speakeasy");
-
-before(() => {
-  process.env.JWT_SECRET = process.env.JWT_SECRET || "test-access-secret";
-  process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "test-refresh-secret";
-});
 
 const auth = require("../services/authSecurity");
 const { checkTotp } = require("../controllers/twoFactorController");
