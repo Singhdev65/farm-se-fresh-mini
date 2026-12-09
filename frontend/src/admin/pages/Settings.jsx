@@ -45,6 +45,11 @@ export default function Settings() {
             <Row label="Free shipping">{t.freeShippingThreshold === null ? "Off" : `Over ${price(t.freeShippingThreshold)} on ${t.freeShippingSpeeds.join(", ")}`}</Row>
             <Row label="Payment methods">{site.checkout.paymentMethods.map((m) => <span key={m} className="mr-1"><Badge>{m.toUpperCase()}</Badge></span>)}</Row>
             <Row label="Card minimum">{price(site.checkout.cardMinimum)}</Row>
+            <Row label="Tax">
+              {site.tax.enabled
+                ? `${site.tax.label} ${site.tax.mode === "inclusive" ? "included in prices" : "added at checkout"}, default ${site.tax.defaultRate}%${site.tax.registrationNumber ? ` · ${site.tax.registrationLabel} ${site.tax.registrationNumber}` : ""}`
+                : "Off"}
+            </Row>
             <Row label="Features">
               {Object.entries(site.features).map(([k, on]) => (
                 <span key={k} className="mr-1"><Badge color={on ? "green" : "gray"}>{k.replace(/([A-Z])/g, " $1").toLowerCase()}: {on ? "on" : "off"}</Badge></span>

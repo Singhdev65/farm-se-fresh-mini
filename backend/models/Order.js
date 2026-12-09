@@ -9,8 +9,25 @@ const orderSchema = new mongoose.Schema(
         name: { type: String, required: true },
         price: { type: Number, required: true, min: 0 },
         quantity: { type: Number, required: true, min: 1 },
+        // Set when the store charges tax.
+        hsnCode: String,
+        taxRate: Number,
+        taxAmount: Number,
       },
     ],
+    // Tax summary when the store charges tax (see services/taxService.js).
+    tax: {
+      label: String,
+      mode: { type: String, enum: ["inclusive", "exclusive"] },
+      total: Number,
+      rates: [{ _id: false, rate: Number, taxable: Number, amount: Number }],
+      breakdown: [{ _id: false, name: String, amount: Number }],
+      placeOfSupply: String,
+      registrationLabel: String,
+      registrationNumber: String,
+    },
+    // Sequential invoice number, given when the order is placed.
+    invoiceNumber: { type: String, unique: true, sparse: true },
     orderId: { type: String, unique: true },
     shippingAddress: {
       name: String,

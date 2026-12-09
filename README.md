@@ -89,6 +89,7 @@ Each vendor gets their own deployment (database, API and web app). Everything th
    - **Money:** `currency.code` (ISO code such as `INR` or `USD`) and `currency.locale` (such as `en-IN`). Card payments use the same currency, so it must be one your Stripe account accepts.
    - **Shipping:** `shipping.speeds` (id, label, price, days), `freeShippingThreshold` (`null` for none), and which speeds it applies to.
    - **Checkout:** `checkout.paymentMethods` (`card`, `upi`, `cod`), `giftWrapFee`, `deliverySlots`, `cardMinimum`.
+   - **Tax:** `tax` and `invoice`. See [Tax and invoices](#tax-and-invoices).
    - **Features:** turn `giftWrap`, `deliverySlots`, `flashSales` and `premiumMembership` on or off.
    - **Wording and home page:** `copy` (hero, perks, call to action, footer, search placeholder, emails), `heroImages`, `featuredCategories`.
 3. Set the `VITE_STORE_*` values in `frontend/.env` to match.
@@ -136,11 +137,40 @@ The admin panel uses these endpoints, which you can also call directly:
 | `POST /admin/products/import?dryRun=true` | Import a CSV (send it as the body with `Content-Type: text/csv`). See below |
 | `GET /admin/products/export` | Download every product as CSV, in the same format |
 
-**CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
+**CSV import.** Columns: `sku, name, price, unit, category, stock, discount, brand, description, image, images, tags, archived, taxRate, hsnCode`. `sku`, `name`, `price` and `category` are required; separate several `images` or `tags` with `|`. Rows are matched to existing products by `sku`: a new sku creates a product, a known one updates only the cells that are filled in. Run with `dryRun=true` first to see what would change. If any row is invalid nothing is written, and the response lists each bad line; add `allowPartial=true` to import the good rows anyway. New categories are created unless you pass `createCategories=false`. Up to 5,000 rows or 5 MB per file.
 
 Other admin endpoints: `GET/POST /admin/coupons`, `PUT/DELETE /admin/coupons/:id` (a used coupon is switched off rather than deleted), `GET /admin/orders?status=&paymentStatus=&search=&page=&limit=`, `GET /admin/users?search=&role=&page=&limit=`, `GET /admin/dashboard`.
 
-Still to come for a full vendor template: GST invoices and a transactional email provider.
+### Tax and invoices
+
+Tax is off by default. To charge GST (or any sales tax), add to the store config:
+
+```json
+"tax": {
+  "enabled": true,
+  "label": "GST",
+  "mode": "inclusive",
+  "defaultRate": 5,
+  "shippingRate": 18,
+  "registrationLabel": "GSTIN",
+  "registrationNumber": "27ABCDE1234F1Z5",
+  "splitByState": true,
+  "sellerState": "Maharashtra"
+},
+"invoice": { "prefix": "INV-" }
+```
+
+- `mode`: `inclusive` means product prices already contain tax, so the total does not change and the invoice shows the tax inside it. `exclusive` adds tax on top at checkout.
+- `defaultRate` applies to products that have no rate of their own. Set a product's rate and HSN code in the admin product form or with the `taxRate` and `hsnCode` CSV columns (leave `taxRate` blank to use the default).
+- `shippingRate` taxes shipping and gift wrap (leave it out to use `defaultRate`). A coupon discount is spread over the items before tax is worked out.
+- `splitByState`: for Indian GST. Orders shipped within `sellerState` show CGST + SGST (half each), others show IGST. State names are compared ignoring case and spaces, so use the same names as the address form.
+- Each order stores its own tax breakdown, so changing rates later does not change past invoices.
+
+Every new order gets a sequential invoice number (`INV-000001`, `INV-000002`, ...). The number is taken just before the order is saved, so an order that fails at that last step can leave a gap in the sequence. The invoice (`GET /orders/:id/invoice`, the **Get invoice** button) becomes a **Tax invoice** with the seller's registration number, HSN codes, rates and the CGST/SGST or IGST split when the order was taxed. Orders from before tax was turned on keep the plain invoice.
+
+This covers what a tax invoice shows. It does not file returns or check that rates are correct for your products: confirm those with your accountant.
+
+Still to come for a full vendor template: a transactional email provider.
 
 ## Deploying
 

@@ -10,7 +10,7 @@ import { inputClass, buttonClass } from "../styles";
 
 const EMPTY = {
   name: "", sku: "", price: "", unit: "", category: "", stock: "0", discount: "0",
-  brand: "", tags: "", description: "", image: "", images: [], isApproved: true,
+  brand: "", tags: "", description: "", image: "", images: [], isApproved: true, taxRate: "", hsnCode: "",
   flashSale: { isActive: false, discountPrice: "", startTime: "", endTime: "" },
 };
 
@@ -25,6 +25,8 @@ const fromProduct = (p) => ({
   ...EMPTY,
   ...p,
   sku: p.sku || "",
+  taxRate: p.taxRate ?? "",
+  hsnCode: p.hsnCode || "",
   price: String(p.price ?? ""),
   stock: String(p.stock ?? 0),
   discount: String(p.discount ?? 0),
@@ -112,6 +114,11 @@ export default function ProductForm() {
       isApproved: form.isApproved,
     };
     if (isNew && !body.sku) delete body.sku;
+    if (site.tax.enabled) {
+      // Blank rate means "use the store default" (sent as null so an edit can clear it).
+      body.taxRate = form.taxRate === "" ? null : form.taxRate;
+      body.hsnCode = form.hsnCode.trim();
+    }
     if (site.features.flashSales) {
       const fs = form.flashSale;
       body.flashSale = fs.isActive
@@ -229,6 +236,16 @@ export default function ProductForm() {
               <Field label="Stock *"><input required type="number" min="0" step="1" className={inputClass} value={form.stock} onChange={set("stock")} /></Field>
               <Field label="Discount %" hint="Shown as a sale badge"><input type="number" min="0" max="100" className={inputClass} value={form.discount} onChange={set("discount")} /></Field>
             </div>
+            {site.tax.enabled && (
+              <div className="grid grid-cols-2 gap-4">
+                <Field label={`${site.tax.label} rate %`} hint={`Blank uses the store default (${site.tax.defaultRate}%)`}>
+                  <input type="number" min="0" max="100" step="0.01" className={inputClass} value={form.taxRate} onChange={set("taxRate")} />
+                </Field>
+                <Field label="HSN code" hint="Printed on tax invoices">
+                  <input className={inputClass} value={form.hsnCode} onChange={set("hsnCode")} maxLength={10} pattern="[0-9A-Za-z]*" />
+                </Field>
+              </div>
+            )}
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={form.isApproved} onChange={set("isApproved")} /> Visible in the shop
             </label>

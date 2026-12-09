@@ -53,6 +53,9 @@ const productFields = {
   discount: z.coerce.number().min(0).max(100),
   isApproved: z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()),
   archived: z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean()),
+  // Empty = use the store's default rate.
+  taxRate: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().min(0).max(100).nullable()),
+  hsnCode: z.string().trim().regex(/^[0-9A-Za-z]{0,10}$/, "must be up to 10 letters or digits"),
   // Not in CSV; set from the admin panel.
   flashSale: z
     .object({
@@ -127,7 +130,7 @@ const createCategory = async (data) => {
 
 // ─── CSV ──────────────────────────────────────────────────────────────────────
 
-const CSV_COLUMNS = ["sku", "name", "price", "unit", "category", "stock", "discount", "brand", "description", "image", "images", "tags", "archived"];
+const CSV_COLUMNS = ["sku", "name", "price", "unit", "category", "stock", "discount", "brand", "description", "image", "images", "tags", "archived", "taxRate", "hsnCode"];
 
 // Spreadsheet apps run cells that start with = + - @ as formulas. Exported
 // text cells like that get a leading apostrophe, which import removes again.
