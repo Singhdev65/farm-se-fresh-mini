@@ -1,6 +1,7 @@
 const User = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
+const emailService = require("../services/emailService");
 
 // Admin lists are capped; pass ?limit= (max 1000).
 const pageLimit = (req) => Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
@@ -131,6 +132,30 @@ exports.getAllOrdersAdmin = async (req, res) => {
   }
 };
 
+// Tell the customer their order moved on (only for the statuses the store config lists).
+const notifyStatus = async (order) => {
+  try {
+    const customer = await User.findById(order.user).select("email");
+    if (customer?.email) await emailService.sendOrderStatusEmail(customer.email, order);
+  } catch (err) {
+    console.error("Order status email failed:", err.message);
+  }
+};
+
+// GET /admin/email: which provider is in use and any setup problems (no secrets).
+exports.getEmailStatus = (req, res) => res.json(emailService.emailStatus());
+
+// POST /admin/email/test: send a test email to the signed-in admin.
+exports.sendTestEmail = async (req, res) => {
+  try {
+    const result = await emailService.sendTestEmail(req.user.email);
+    res.json({ message: `Test email sent to ${req.user.email}`, ...result });
+  } catch (err) {
+    console.error("Test email failed:", err.message);
+    res.status(502).json({ message: `Sending failed: ${err.message}` });
+  }
+};
+
 exports.updateOrderStatusAdmin = async (req, res) => {
   try {
     const { id } = req.params;
@@ -145,6 +170,7 @@ exports.updateOrderStatusAdmin = async (req, res) => {
     const order = await Order.findById(id);
     if (!order) return res.status(404).json({ message: "Order not found" });
 
+    const previousStatus = order.status;
     if (paymentStatus) order.paymentStatus = paymentStatus;
     if (status === "cancelled" && order.status !== "cancelled") {
       // Releases stock and the coupon, and refunds card payments.
@@ -153,6 +179,7 @@ exports.updateOrderStatusAdmin = async (req, res) => {
       if (status) order.status = status;
       await order.save();
     }
+    if (order.status !== previousStatus) notifyStatus(order);
     res.json({ message: "Order updated successfully", order });
   } catch (err) {
     res.status(500).json({ message: err.message });

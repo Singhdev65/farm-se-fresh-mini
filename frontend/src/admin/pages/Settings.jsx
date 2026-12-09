@@ -1,5 +1,9 @@
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { useSite, usePrice } from "../../site/context";
 import { PageHeader, Card, Badge } from "../ui";
+import { buttonClass } from "../styles";
+import api, { errorMessage } from "../api";
 
 function Row({ label, children }) {
   return (
@@ -7,6 +11,52 @@ function Row({ label, children }) {
       <dt className="sm:w-48 shrink-0 text-xs font-semibold text-gray-500 uppercase tracking-wide pt-0.5">{label}</dt>
       <dd className="text-sm text-gray-900 flex-1">{children}</dd>
     </div>
+  );
+}
+
+const PROVIDER_NAMES = { smtp: "SMTP", resend: "Resend", sendgrid: "SendGrid", postmark: "Postmark", log: "Not sending (printed to the server log)" };
+
+function EmailCard() {
+  const [status, setStatus] = useState(null);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    api.get("/admin/email").then((r) => setStatus(r.data)).catch((err) => toast.error(errorMessage(err, "Could not load email settings")));
+  }, []);
+  const sendTest = async () => {
+    setSending(true);
+    try {
+      const r = await api.post("/admin/email/test");
+      toast.success(r.data.message);
+    } catch (err) {
+      toast.error(errorMessage(err, "Test email failed"));
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="font-semibold text-gray-900">Email</h2>
+        <button type="button" className={buttonClass.secondary} onClick={sendTest} disabled={sending || !status}>
+          {sending ? "Sending..." : "Send me a test email"}
+        </button>
+      </div>
+      {status && (
+        <dl>
+          <Row label="Provider">
+            <Badge color={status.provider === "log" ? "amber" : "green"}>{PROVIDER_NAMES[status.provider] || status.provider}</Badge>
+          </Row>
+          <Row label="From">{status.from || <span className="text-gray-500">Not set</span>}</Row>
+          <Row label="Replies go to">{status.replyTo || <span className="text-gray-500">Not set</span>}</Row>
+          {status.problems.length > 0 && (
+            <Row label="Problems">
+              <ul className="text-red-600 list-disc pl-4">{status.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            </Row>
+          )}
+        </dl>
+      )}
+      <p className="text-xs text-gray-500 mt-3">The provider is set with EMAIL_* environment variables on the API server. Email wording is in the emails section of the store config.</p>
+    </Card>
   );
 }
 
@@ -57,6 +107,7 @@ export default function Settings() {
             </Row>
           </dl>
         </Card>
+        <EmailCard />
       </div>
     </div>
   );

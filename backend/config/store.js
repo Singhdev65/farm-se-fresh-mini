@@ -108,6 +108,62 @@ const DEFAULTS = {
     welcomeEmail: "Explore our fresh organic produce and get 15% off your first order!",
     checkoutNote: "Your produce is harvested fresh only after payment. Delivered within your selected slot.",
   },
+  // Customer emails. Text may use {{placeholders}}: every email has {{storeName}},
+  // {{shortName}}, {{supportEmail}} and {{name}} (the customer's name, when known);
+  // each template lists its own extras. The sending provider and its keys are set
+  // with EMAIL_* environment variables, not here.
+  emails: {
+    fromName: "", // display name on the from address; empty uses the store name
+    replyTo: "", // where customer replies go; empty uses contact.email
+    footer: "You are receiving this email because you have an account at {{storeName}}.",
+    templates: {
+      // Sign-in and password emails cannot be switched off. Extras: {{code}}, {{minutes}}
+      otp: {
+        subject: "Your {{shortName}} verification code",
+        heading: "Verification code",
+        intro: "Use this code to verify your account. It expires in {{minutes}} minutes.",
+      },
+      // Extras: {{minutes}}
+      passwordReset: {
+        subject: "Reset your {{shortName}} password",
+        heading: "Reset your password",
+        intro: "Use the button below to choose a new password. The link expires in {{minutes}} minutes.",
+        button: "Reset password",
+      },
+      welcome: {
+        enabled: true,
+        subject: "Welcome to {{storeName}}",
+        heading: "Welcome, {{name}}!",
+        intro: "Thank you for joining {{storeName}}.",
+        button: "Start shopping",
+      },
+      // Extras: {{orderId}}, {{total}}, {{invoiceNumber}}, {{deliveryEstimate}}
+      orderConfirmation: {
+        enabled: true,
+        subject: "Order confirmed: #{{orderId}}",
+        heading: "Thank you for your order",
+        intro: "We have received order #{{orderId}} and will let you know when it ships.",
+        button: "View your order",
+      },
+      // Sent when an admin moves an order to one of `statuses`. Extras: {{orderId}}, {{status}}
+      orderStatus: {
+        enabled: true,
+        statuses: ["shipped", "out_for_delivery", "delivered", "cancelled"],
+        subject: "Order #{{orderId}}: {{status}}",
+        heading: "Your order is {{status}}",
+        intro: "Order #{{orderId}} is now {{status}}.",
+        button: "Track your order",
+      },
+      // Extras: {{time}}, {{ip}}, {{device}}
+      loginAlert: {
+        enabled: true,
+        subject: "New sign-in to your {{shortName}} account",
+        heading: "New sign-in",
+        intro: "Your account was just signed in to. If this was you, there is nothing to do.",
+        button: "Secure your account",
+      },
+    },
+  },
   heroImages: [
     "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400",
     "https://images.unsplash.com/photo-1490885578174-acda8905c2c6?w=400",
@@ -130,6 +186,13 @@ const palette = z.object(
 );
 const money = z.number().finite().nonnegative();
 const PAYMENT_METHODS = ["cod", "upi", "card"];
+// Kept in step with the Order model's status enum (checked by a test).
+const ORDER_STATUSES = ["pending", "confirmed", "packed", "shipped", "out_for_delivery", "delivered", "cancelled", "returned_requested", "returned"];
+const emailText = z.object({
+  subject: z.string().min(1).max(200),
+  heading: z.string().max(200),
+  intro: z.string().max(1000),
+});
 
 const schema = z.object({
   name: z.string().min(1).max(80),
@@ -186,6 +249,23 @@ const schema = z.object({
     premiumMembership: z.boolean(),
   }),
   copy: z.record(z.string(), z.string().max(500)),
+  emails: z.object({
+    fromName: z.string().max(80),
+    replyTo: z.union([z.literal(""), z.string().email()]),
+    footer: z.string().max(500),
+    templates: z.object({
+      otp: emailText,
+      passwordReset: emailText.extend({ button: z.string().max(40) }),
+      welcome: emailText.extend({ enabled: z.boolean(), button: z.string().max(40) }),
+      orderConfirmation: emailText.extend({ enabled: z.boolean(), button: z.string().max(40) }),
+      orderStatus: emailText.extend({
+        enabled: z.boolean(),
+        statuses: z.array(z.enum(ORDER_STATUSES)),
+        button: z.string().max(40),
+      }),
+      loginAlert: emailText.extend({ enabled: z.boolean(), button: z.string().max(40) }),
+    }),
+  }),
   heroImages: z.array(z.string().max(500)).max(4),
   featuredCategories: z.array(z.object({ name: z.string().min(1).max(50), emoji: z.string().max(8).optional() })).max(12),
 });
@@ -298,4 +378,4 @@ const publicStore = (store = current) => ({
   featuredCategories: store.featuredCategories,
 });
 
-module.exports = { DEFAULTS, loadStoreConfig, getStore, setStore, publicStore, formatMoney, currencyDigits, deepMerge };
+module.exports = { ORDER_STATUSES, DEFAULTS, loadStoreConfig, getStore, setStore, publicStore, formatMoney, currencyDigits, deepMerge };

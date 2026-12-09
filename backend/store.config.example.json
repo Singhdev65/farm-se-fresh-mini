@@ -14,29 +14,64 @@
     "name": "Bloom & Bean Coffee LLC",
     "address": "200 Roastery Row, Portland, OR 97201, USA"
   },
-  "social": { "instagram": "https://instagram.com/example" },
+  "social": {
+    "instagram": "https://instagram.com/example"
+  },
   "theme": {
     "primary": {
-      "50": "#fdf8f6", "100": "#f2e8e5", "200": "#eaddd7", "300": "#e0cec7", "400": "#d2bab0",
-      "500": "#a18072", "600": "#977669", "700": "#6f4e37", "800": "#5b3e2b", "900": "#43302b"
+      "50": "#fdf8f6",
+      "100": "#f2e8e5",
+      "200": "#eaddd7",
+      "300": "#e0cec7",
+      "400": "#d2bab0",
+      "500": "#a18072",
+      "600": "#977669",
+      "700": "#6f4e37",
+      "800": "#5b3e2b",
+      "900": "#43302b"
     },
     "secondary": {
-      "50": "#fff7ed", "100": "#ffedd5", "200": "#fed7aa", "300": "#fdba74", "400": "#fb923c",
-      "500": "#f97316", "600": "#ea580c", "700": "#c2410c", "800": "#9a3412", "900": "#7c2d12"
+      "50": "#fff7ed",
+      "100": "#ffedd5",
+      "200": "#fed7aa",
+      "300": "#fdba74",
+      "400": "#fb923c",
+      "500": "#f97316",
+      "600": "#ea580c",
+      "700": "#c2410c",
+      "800": "#9a3412",
+      "900": "#7c2d12"
     }
   },
-  "currency": { "code": "USD", "locale": "en-US" },
+  "currency": {
+    "code": "USD",
+    "locale": "en-US"
+  },
   "shipping": {
     "speeds": [
-      { "id": "ground", "label": "Ground", "price": 5.99, "days": "3-5 days" },
-      { "id": "two-day", "label": "Two-Day", "price": 12.5, "days": "2 days" }
+      {
+        "id": "ground",
+        "label": "Ground",
+        "price": 5.99,
+        "days": "3-5 days"
+      },
+      {
+        "id": "two-day",
+        "label": "Two-Day",
+        "price": 12.5,
+        "days": "2 days"
+      }
     ],
     "freeShippingThreshold": 40,
-    "freeShippingSpeeds": ["ground"],
+    "freeShippingSpeeds": [
+      "ground"
+    ],
     "deliveryEstimate": "3–5 business days"
   },
   "checkout": {
-    "paymentMethods": ["card"],
+    "paymentMethods": [
+      "card"
+    ],
     "cardMinimum": 1
   },
   "features": {
@@ -64,10 +99,38 @@
     "welcomeEmail": "Your first bag is on us when you spend $40.",
     "checkoutNote": "Every bag is roasted after you order and ships within 48 hours."
   },
+  "emails": {
+    "fromName": "Bloom & Bean",
+    "replyTo": "hello@example.com",
+    "templates": {
+      "orderConfirmation": {
+        "heading": "Your coffee is on the way soon",
+        "intro": "Thanks for order #{{orderId}}. We roast to order, so it ships within 2 days."
+      },
+      "orderStatus": {
+        "statuses": [
+          "shipped",
+          "delivered"
+        ]
+      },
+      "loginAlert": {
+        "enabled": false
+      }
+    }
+  },
   "heroImages": [],
   "featuredCategories": [
-    { "name": "Single Origin", "emoji": "🌍" },
-    { "name": "Blends", "emoji": "☕" },
-    { "name": "Equipment", "emoji": "⚙️" }
+    {
+      "name": "Single Origin",
+      "emoji": "🌍"
+    },
+    {
+      "name": "Blends",
+      "emoji": "☕"
+    },
+    {
+      "name": "Equipment",
+      "emoji": "⚙️"
+    }
   ]
 }

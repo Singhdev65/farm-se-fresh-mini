@@ -179,5 +179,7 @@ router.get("/admin/orders", adminController.getAllOrdersAdmin);
 router.put("/admin/orders/:id", adminController.updateOrderStatusAdmin);
 
 router.get("/admin/dashboard", adminController.getDashboardStats);
+router.get("/admin/email", adminController.getEmailStatus);
+router.post("/admin/email/test", writeLimiter, adminController.sendTestEmail);
 
 module.exports = router;
