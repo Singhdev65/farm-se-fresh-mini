@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const path = require("path");
 const fs = require("fs");
 const pinoHttp = require("pino-http");
+const compression = require("compression");
 const crypto = require("crypto");
 const logger = require("./config/logger");
 const { applySecurity, notFound, errorHandler } = require("./middleware/security");
@@ -31,6 +32,9 @@ app.get("/readyz", (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "unavailable", db: ready ? "up" : "down" });
 });
+
+// Gzip JSON and HTML responses (product lists shrink 5-10x). Images are already compressed.
+app.use(compression({ threshold: 1024 }));
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, "uploads");

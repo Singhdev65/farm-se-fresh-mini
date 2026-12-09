@@ -14,7 +14,7 @@ const sameLine = (item, productId, variantId) =>
 
 // The response the storefront expects: the cart with each product filled in.
 const send = async (res, cart, status = 200) => {
-  await cart.populate("items.product");
+  await cart.populate("items.product", "-reviews");
   res.status(status).json(cart);
 };
 
@@ -25,7 +25,7 @@ const fail = (res, err) => {
 
 exports.getCart = async (req, res) => {
   try {
-    const cart = await Cart.findOne({ userId: cartOwnerId(req) }).populate("items.product");
+    const cart = await Cart.findOne({ userId: cartOwnerId(req) }).populate("items.product", "-reviews");
     if (!cart) return res.status(404).json({ message: "Cart not found" });
     // Drop lines whose product was deleted.
     cart.items = cart.items.filter((i) => i.product);

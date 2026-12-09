@@ -134,9 +134,14 @@ const Footer = () => {
       <div className="border-t border-gray-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="text-xs text-gray-500">© {new Date().getFullYear()} {site.name}. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Visa_Inc._logo.svg/2560px-Visa_Inc._logo.svg.png" alt="Visa" className="h-5 opacity-50" />
-            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/1280px-Mastercard-logo.svg.png" alt="Mastercard" className="h-5 opacity-50" />
+          {/* Text badges instead of full-size card logos from another site: no extra downloads,
+              and only the payment methods this store actually takes. */}
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-400">
+            {(site.checkout?.paymentMethods || []).map((m) => (
+              <span key={m} className="px-2 py-0.5 rounded border border-gray-700">
+                {{ card: "Visa · Mastercard", upi: "UPI", cod: "Cash on delivery" }[m] || m}
+              </span>
+            ))}
           </div>
         </div>
       </div>

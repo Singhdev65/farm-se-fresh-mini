@@ -491,7 +491,7 @@ function CheckoutContent() {
                 <div className="space-y-4 mb-6">
                   {cartItems.map(i => (
                     <div key={i.key} className="flex gap-4 text-xs">
-                      <img src={i.image} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                      <img loading="lazy" decoding="async" src={i.image} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 truncate"><p className="font-bold">{i.name}</p><p className="text-gray-400">{i.variantLabel ? `${i.variantLabel} · ` : ""}Qty: {i.quantity}</p></div>
                       <p className="font-bold">{price((i.price * i.quantity))}</p>
                     </div>

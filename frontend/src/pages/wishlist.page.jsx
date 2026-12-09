@@ -50,7 +50,7 @@ export default function WishlistPage() {
             {wishlist.map((product) => (
               <div key={product._id} className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden group hover:shadow-xl transition-all duration-500 animate-slide-up">
                 <div className="relative aspect-square overflow-hidden bg-gray-50">
-                  <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                  <img loading="lazy" decoding="async" src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                   <button onClick={() => dispatch(toggleWishlist(product))} className="absolute top-4 right-4 p-2.5 bg-white/90 backdrop-blur-md rounded-xl text-red-500 shadow-sm hover:bg-white hover:scale-110 transition-all">
                     <Trash2 className="h-5 w-5" />
                   </button>

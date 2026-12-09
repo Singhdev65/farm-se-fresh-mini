@@ -13,10 +13,15 @@ const SORT_OPTIONS = [
   { label: "Newest First", value: "newest" },
 ];
 
+const PAGE_SIZE = 24;
+
 export default function ProductsPage() {
   const price = usePrice();
   const [products, setProducts] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gridCols, setGridCols] = useState(3);
@@ -24,18 +29,53 @@ export default function ProductsPage() {
   const activeCategory = searchParams.get("category") || "";
   const searchQuery = searchParams.get("search") || "";
   const sortBy = searchParams.get("sort") || "";
-  // null upper bound = no price filter. The slider tops out at the dearest product.
-  const [priceRange, setPriceRange] = useState([0, null]);
+  // null upper bound = no price filter. The slider tops out at the dearest matching product.
+  const [priceLimit, setPriceLimit] = useState(null);
+  const [appliedLimit, setAppliedLimit] = useState(null);
   const [search, setSearch] = useState(searchQuery);
 
+  // The page number belongs to one set of filters: changing any filter starts again from page 1.
+  const filterKey = JSON.stringify([activeCategory, searchQuery, sortBy, appliedLimit]);
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
+  const showMore = () => setPaging({ key: filterKey, page: page + 1 });
+
+  // Wait until the slider stops moving before asking the server again.
   useEffect(() => {
-    setLoading(true);
-    fetch(`${API_BASE}/products`)
-      .then((r) => r.json())
-      .then(setProducts)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
+    const t = setTimeout(() => setAppliedLimit(priceLimit), 300);
+    return () => clearTimeout(t);
+  }, [priceLimit]);
+
+  // Filtering, sorting and paging happen on the server, so the page only
+  // downloads what it shows, however big the catalog is.
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+    if (activeCategory) query.set("category", activeCategory);
+    if (searchQuery) query.set("search", searchQuery);
+    if (sortBy) query.set("sort", sortBy);
+    if (appliedLimit !== null) query.set("maxPrice", String(appliedLimit));
+    if (page === 1) setLoading(true);
+    else setLoadingMore(true);
+    fetch(`${API_BASE}/products?${query}`, { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const items = await r.json();
+        setTotal(Number(r.headers.get("X-Total-Count")) || items.length);
+        setMaxPrice(Number(r.headers.get("X-Price-Max")) || 0);
+        setProducts((prev) => (page === 1 ? items : [...prev, ...items]));
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") console.error(err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      });
+    return () => controller.abort();
+  }, [activeCategory, searchQuery, sortBy, appliedLimit, page]);
 
   const setParam = (key, value) => {
     const updated = new URLSearchParams(searchParams);
@@ -52,26 +92,12 @@ export default function ProductsPage() {
   const clearFilters = () => {
     setSearchParams({});
     setSearch("");
-    setPriceRange([0, null]);
+    setPriceLimit(null);
   };
 
-  const managed = useCategories();
-  // Categories that have products: managed ones in their set order first, then any others.
-  const inUse = new Map(products.filter((p) => p.category).map((p) => [p.category.toLowerCase(), p.category]));
-  const categories = [
-    ...managed.filter((c) => inUse.has(c.name.toLowerCase())).map((c) => c.name),
-    ...[...inUse.entries()].filter(([k]) => !managed.some((c) => c.name.toLowerCase() === k)).map(([, v]) => v).sort(),
-  ];
-  const maxPrice = Math.max(0, ...products.map((p) => Math.ceil(p.price || 0)));
-  const priceCap = priceRange[1] ?? maxPrice;
-
-  let filtered = products
-    .filter((p) => !activeCategory || p.category?.toLowerCase() === activeCategory.toLowerCase())
-    .filter((p) => !searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    .filter((p) => p.price >= priceRange[0] && (priceRange[1] === null || p.price <= priceRange[1]));
-
-  if (sortBy === "price_asc") filtered = [...filtered].sort((a, b) => a.price - b.price);
-  else if (sortBy === "price_desc") filtered = [...filtered].sort((a, b) => b.price - a.price);
+  // Managed categories that have products, in the shop's order, with their counts.
+  const categories = useCategories().filter((c) => c.productCount > 0);
+  const priceCap = priceLimit ?? maxPrice;
 
   const hasActiveFilters = activeCategory || searchQuery || sortBy;
 
@@ -81,7 +107,7 @@ export default function ProductsPage() {
       <div className="bg-white border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <h1 className="text-3xl font-display font-bold text-gray-900 mb-1">All Products</h1>
-          <p className="text-gray-500 text-sm">{loading ? "Loading..." : `${filtered.length} products found`}</p>
+          <p className="text-gray-500 text-sm">{loading ? "Loading..." : `${total} products found`}</p>
         </div>
       </div>
 
@@ -109,14 +135,14 @@ export default function ProductsPage() {
                   >
                     All Products
                   </button>
-                  {categories.map((cat) => (
+                  {categories.map(({ name, productCount }) => (
                     <button
-                      key={cat}
-                      onClick={() => setParam("category", cat)}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex items-center justify-between ${activeCategory.toLowerCase() === cat.toLowerCase() ? "bg-primary-50 text-primary-700 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
+                      key={name}
+                      onClick={() => setParam("category", name)}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors flex items-center justify-between ${activeCategory.toLowerCase() === name.toLowerCase() ? "bg-primary-50 text-primary-700 font-semibold" : "text-gray-600 hover:bg-gray-50"}`}
                     >
-                      {cat}
-                      <span className="text-xs text-gray-400">{products.filter((p) => p.category?.toLowerCase() === cat.toLowerCase()).length}</span>
+                      {name}
+                      <span className="text-xs text-gray-400">{productCount}</span>
                     </button>
                   ))}
                 </div>
@@ -126,7 +152,7 @@ export default function ProductsPage() {
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Price Range</h3>
                 <div className="flex items-center gap-2 text-xs text-gray-500 mb-2">
-                  <span>{price(priceRange[0])}</span>
+                  <span>{price(0)}</span>
                   <span>—</span>
                   <span>{price(priceCap)}</span>
                 </div>
@@ -135,7 +161,7 @@ export default function ProductsPage() {
                   min={0}
                   max={maxPrice}
                   value={priceCap}
-                  onChange={(e) => setPriceRange([0, +e.target.value >= maxPrice ? null : +e.target.value])}
+                  onChange={(e) => setPriceLimit(+e.target.value >= maxPrice ? null : +e.target.value)}
                   className="w-full accent-primary-700"
                 />
               </div>
@@ -219,7 +245,7 @@ export default function ProductsPage() {
                   </div>
                 ))}
               </div>
-            ) : filtered.length === 0 ? (
+            ) : products.length === 0 ? (
               <div className="text-center py-24">
                 <Search className="h-14 w-14 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-xl font-display font-bold text-gray-700 mb-2">No products found</h3>
@@ -230,9 +256,20 @@ export default function ProductsPage() {
               </div>
             ) : (
               <div className={`grid ${gridCols === 3 ? "grid-cols-2 md:grid-cols-3" : "grid-cols-2 md:grid-cols-4"} gap-6`}>
-                {filtered.map((product) => (
+                {products.map((product) => (
                   <ProductCard key={product._id} product={product} />
                 ))}
+              </div>
+            )}
+            {!loading && products.length < total && (
+              <div className="text-center mt-10">
+                <button
+                  onClick={showMore}
+                  disabled={loadingMore}
+                  className="px-8 py-3 bg-white border border-gray-200 rounded-full text-sm font-semibold text-gray-700 hover:border-primary-500 hover:text-primary-700 transition-colors disabled:opacity-60"
+                >
+                  {loadingMore ? "Loading..." : `Show more (${total - products.length} left)`}
+                </button>
               </div>
             )}
           </div>

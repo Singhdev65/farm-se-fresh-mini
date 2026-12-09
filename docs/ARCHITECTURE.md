@@ -101,6 +101,12 @@ Source: [diagrams/checkout.mmd](diagrams/checkout.mmd).
 5. The order gets the next invoice number from a counter, the ordered lines are removed from the cart, and the confirmation email is sent (a failed send is logged and never blocks the order).
 6. Cancelling an order (customer or admin) puts stock back on the right variant and refunds card payments through Stripe.
 
+## Performance
+
+- **Web app:** every page except home is loaded on demand, and the admin panel is its own set of files that only admins download. React, Redux and axios are split into separate files (`vite.config.js`), so after a deploy returning visitors download only the app code (about 24 KB gzipped) and keep the libraries cached. Images below the fold load lazily.
+- **Product listing:** filtering, search, sorting, price range and paging run on the server (`GET /products?category=&search=&sort=&minPrice=&maxPrice=&page=&limit=`), and the listing page loads 24 at a time with a **Show more** button. The home page asks for 8 products and related products for 5, so page weight does not grow with the catalog.
+- **API:** JSON responses over 1 KB are gzipped (a 24-product page goes from about 14 KB to 1 KB). Lists leave out embedded reviews and use lean queries. A known category is matched exactly so MongoDB can use the `{category, createdAt}` and `{category, price}` indexes. The admin dashboard runs its queries in parallel. Public lists send `Cache-Control: public, max-age=60` and `GET /store` 300 seconds, so a CDN in front of the API can absorb traffic.
+
 ## Security model
 
 - **Accounts:** passwords hashed with bcrypt, email OTP sign-in, optional TOTP two-factor, optional Google sign-in, new sign-in alerts. Short-lived JWT access tokens with refresh tokens (two separate secrets); the web app keeps them in `localStorage`, so the site must be served over HTTPS with no third-party scripts beyond Stripe and Google.

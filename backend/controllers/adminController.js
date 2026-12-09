@@ -122,7 +122,7 @@ exports.getAllOrdersAdmin = async (req, res) => {
     }
     const limit = pageLimit(req);
     const [orders, total] = await Promise.all([
-      Order.find(filter).populate("user", "name email").sort("-createdAt").skip((pageNumber(req) - 1) * limit).limit(limit),
+      Order.find(filter).populate("user", "name email").sort("-createdAt").skip((pageNumber(req) - 1) * limit).limit(limit).lean(),
       Order.countDocuments(filter),
     ]);
     res.set("X-Total-Count", String(total));
@@ -190,31 +190,23 @@ exports.updateOrderStatusAdmin = async (req, res) => {
 
 exports.getDashboardStats = async (req, res) => {
   try {
-    const totalUsers = await User.countDocuments();
-    const totalProducts = await Product.countDocuments({ archived: { $ne: true } });
-    const totalOrders = await Order.countDocuments();
-    
-    const salesData = await Order.aggregate([
-      { $match: { status: { $ne: "cancelled" } } },
-      { $group: { _id: null, totalRevenue: { $sum: "$totalPrice" } } }
+    // Independent queries: run them together instead of one after another.
+    const [totalUsers, totalProducts, totalOrders, salesData, recentOrders, categoryStats, ordersByStatus, lowStock] = await Promise.all([
+      User.countDocuments(),
+      Product.countDocuments({ archived: { $ne: true } }),
+      Order.countDocuments(),
+      Order.aggregate([
+        { $match: { status: { $ne: "cancelled" } } },
+        { $group: { _id: null, totalRevenue: { $sum: "$totalPrice" } } },
+      ]),
+      Order.find().populate("user", "name").sort("-createdAt").limit(5).lean(),
+      Product.aggregate([
+        { $match: { archived: { $ne: true } } },
+        { $group: { _id: "$category", count: { $sum: 1 } } },
+      ]),
+      Order.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+      Product.find({ archived: { $ne: true }, stock: { $lte: 5 } }).select("name sku stock image").sort({ stock: 1 }).limit(10).lean(),
     ]);
-
-    const recentOrders = await Order.find()
-      .populate("user", "name")
-      .sort("-createdAt")
-      .limit(5);
-
-    const categoryStats = await Product.aggregate([
-      { $match: { archived: { $ne: true } } },
-      { $group: { _id: "$category", count: { $sum: 1 } } }
-    ]);
-
-    const ordersByStatus = await Order.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]);
-    const lowStock = await Product.find({ archived: { $ne: true }, stock: { $lte: 5 } })
-      .select("name sku stock image")
-      .sort({ stock: 1 })
-      .limit(10)
-      .lean();
 
     res.json({
       stats: {

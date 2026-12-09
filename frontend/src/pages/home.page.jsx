@@ -23,7 +23,8 @@ const Home = () => {
   const catalogCategories = useCategories();
 
   useEffect(() => {
-    fetch(import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/products` : "http://localhost:5000/products")
+    // Only the eight newest products are shown, so only those are downloaded.
+    fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/products?limit=8`)
       .then((r) => r.json())
       .then(setProducts)
       .catch(console.error)
@@ -101,7 +102,7 @@ const Home = () => {
           <div className="flex-1 relative hidden lg:grid grid-cols-2 gap-4 max-w-sm">
             {site.heroImages.map((src, i) => (
               <div key={i} className={`rounded-2xl overflow-hidden shadow-2xl ${i === 1 ? "mt-6" : ""}`}>
-                <img src={src} alt="" className="w-full h-40 object-cover" />
+                <img src={src} alt="" decoding="async" className="w-full h-40 object-cover" />
               </div>
             ))}
           </div>

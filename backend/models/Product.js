@@ -87,6 +87,10 @@ productSchema.pre("validate", function syncVariantStock() {
 });
 
 productSchema.index({ category: 1, createdAt: -1 });
+// Storefront listing sorts (newest first, by price) and the price-range lookup.
+productSchema.index({ createdAt: -1 });
+productSchema.index({ category: 1, price: 1 });
+productSchema.index({ price: 1 });
 productSchema.index({ "variants.sku": 1 });
 productSchema.index({ sku: 1 }, { unique: true, partialFilterExpression: { sku: { $type: "string" } } });
 productSchema.index({ "flashSale.isActive": 1, "flashSale.endTime": 1 });

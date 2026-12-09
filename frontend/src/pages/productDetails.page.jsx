@@ -178,7 +178,7 @@ export default function ProductDetail() {
                 {[product.image, ...product.images].filter(Boolean).map((src) => (
                   <button key={src} onClick={() => setActiveImage(src)}
                     className={`w-20 h-20 shrink-0 rounded-xl overflow-hidden border-2 ${(activeImage || product.image) === src ? "border-primary-600" : "border-transparent"}`}>
-                    <img src={src} alt="" className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={src} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -385,7 +385,7 @@ export default function ProductDetail() {
                   <div className="flex flex-wrap gap-2 mt-2">
                     {reviewForm.media.map((m, i) => (
                       <div key={i} className="relative w-12 h-12 rounded-lg overflow-hidden border border-white/20 bg-white/5">
-                        <img src={m} className="w-full h-full object-cover" />
+                        <img loading="lazy" decoding="async" src={m} className="w-full h-full object-cover" />
                         <button type="button" onClick={() => setReviewForm({...reviewForm, media: reviewForm.media.filter((_, idx)=> idx!==i)})}
                           className="absolute -top-1 -right-1 bg-red-500 rounded-full w-4 h-4 flex items-center justify-center text-[8px]">×</button>
                       </div>
@@ -410,7 +410,7 @@ export default function ProductDetail() {
                     <div className="flex items-center justify-between mb-6">
                       <div className="flex items-center gap-4">
                         <div className="w-12 h-12 rounded-full bg-primary-50 flex items-center justify-center text-primary-700 font-bold overflow-hidden ring-2 ring-primary-50">
-                          {rev.user?.profilePicture ? <img src={rev.user.profilePicture.startsWith("http") ? rev.user.profilePicture : `${API_BASE}${rev.user.profilePicture}`} className="w-full h-full object-cover" /> : rev.user?.name?.[0]?.toUpperCase() || "U"}
+                          {rev.user?.profilePicture ? <img loading="lazy" decoding="async" src={rev.user.profilePicture.startsWith("http") ? rev.user.profilePicture : `${API_BASE}${rev.user.profilePicture}`} className="w-full h-full object-cover" /> : rev.user?.name?.[0]?.toUpperCase() || "U"}
                         </div>
                         <div>
                           <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
@@ -433,7 +433,7 @@ export default function ProductDetail() {
                       <div className="flex flex-wrap gap-3 mt-4">
                         {rev.media.map((m, idx) => (
                           <div key={idx} className="group relative w-24 h-24 rounded-2xl overflow-hidden border border-gray-100 shadow-sm transition-transform hover:scale-110 cursor-zoom-in">
-                            <img src={m} className="w-full h-full object-cover" />
+                            <img loading="lazy" decoding="async" src={m} className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-black/5 group-hover:bg-transparent" />
                           </div>
                         ))}

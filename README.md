@@ -145,6 +145,7 @@ The admin panel uses these endpoints, which you can also call directly:
 
 | Endpoint | What it does |
 | --- | --- |
+| `GET /products?category=&search=&sort=newest\|price_asc\|price_desc\|name&minPrice=&maxPrice=&page=&limit=` | Public product list, filtered and sorted on the server. Total in `X-Total-Count`, highest price before the price filter in `X-Price-Max` |
 | `GET /categories` | Public list of active categories in display order, with product counts |
 | `GET/POST /admin/categories`, `PUT/DELETE /admin/categories/:id` | Create, rename, reorder (`sortOrder`), hide (`isActive: false`) or delete categories. Renaming updates the products in it. A category with products cannot be deleted |
 | `GET /admin/products?search=&category=&status=active\|archived\|all&page=&limit=` | List products; total in `X-Total-Count` |
