@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     env_file: ./backend/.env
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-development}
       MONGO_URI: mongodb://mongo:27017/farm-fresh
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
       TRUST_PROXY: "0"
